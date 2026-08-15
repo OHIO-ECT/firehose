@@ -1,0 +1,582 @@
+# Firehose
+
+Centralized logging and correlation, for the ECT networking and cybersecurity
+curriculum. A browser-based syslog collector holding the received stream from a
+generated estate of 1 to several thousand devices, a per-device console for
+comparing the local truth against the collector's copy, and a query language
+shaped like the ones students will meet at work.
+
+This file is the design document and the durable context. Read it before
+changing anything. `README.md` is the technical reference; `TODO.md` is the
+backlog.
+
+Section order follows the house standard: scope, then generation, then codes,
+then grading, then layout and verification, then one `As built` section per
+milestone, then the standing rules from the user.
+
+---
+
+## 1. Scope
+
+### The lesson: no single machine knows what happened
+
+Every tool in this family commits to exactly one perspective shift. Hostbound:
+after `ssh`, commands run *there*. DigSite: the answer came from someone else's
+cache. Nightshift: triage is elimination. Firehose:
+
+> A host's own log tells you what happened *to that host*. The truth about an
+> outage lives in the interleaving of several machines' lines, and only the
+> collector can show you that. And the collector's copy is not the host's copy:
+> each keeps what the other lost.
+
+Students arrive believing a log server is a backup for log files. It is not. It
+is the only place the *system* has a single timeline, and building that timeline
+is the entire skill. The second half is that centralization is lossy in both
+directions, which is why the tool ships a console as well as a collector.
+
+**Why:** The build prompt, section 2, 2026-08-15. The prompt is the design and
+was written by the user.
+
+**How to apply:** Two corollaries must be physically true in the generated
+world, not merely asserted in prose.
+
+1. **The collector keeps what the host lost.** At least one environment per run
+   contains a device unreachable from the console whose story is recoverable
+   only from the collector.
+2. **The host keeps what the collector lost.** UDP does not retransmit. A burst
+   that overran the socket buffer is a gap on the collector and is sitting
+   intact in `/var/log` on the box. Sequence numbers make the gap visible.
+
+Any feature that would let a student solve an environment from one device's log
+alone is working against the lesson, whatever else it is worth.
+
+### Truth and projection are two different arrays
+
+`world.truth` is the per-device authoritative event stream. `world.collector`
+is a *projection* of that truth through a transport pass modelling what really
+happens between an originator and a collector: UDP loss, relay rewriting, clock
+skew, rate-limit suppression, format downgrade, and delivery reordering. A
+separate host-side pass models what the *host* loses: rotation, truncation, a
+full filesystem, a device that stopped booting.
+
+The shell reads truth. The collector pane reads the projection. **They are
+never the same array.**
+
+**Why:** The build prompt, section 4, 2026-08-15, which names this "the
+load-bearing architectural decision" and the direct analogue of Nightshift's
+"alerts are derived, never drawn".
+
+**How to apply:** Three consequences that must hold from the first commit, not
+be retrofitted.
+
+- The collector stores **two timestamps per record**: `tStated`, the
+  originator's stated time taken from the message, and `tArrive`, the
+  collector's arrival time. They disagree on purpose, and telling them apart is
+  a graded skill.
+- The transport pass runs **last**, after baseline, faults, and red herrings,
+  on its own derived RNG stream, so turning transport realism up or down never
+  reshapes a seeded world.
+- A student can be shown *why* a line is missing, because every discrepancy is
+  the consequence of a modelled mechanism rather than a scripted gotcha.
+
+### Transport may never destroy the only copy of a load-bearing line
+
+The transport pass may drop a line from the collector when the originating host
+is reachable from the console, and it may rotate a line away locally when the
+collector received it. **Never both.**
+
+**Why:** The build prompt, section 4, 2026-08-15, where it is stated as
+"Invariant, absolute". It is solvability invariant 5.
+
+**How to apply:** Assert it in the sweep rather than trusting it. Any new drop
+mechanism added to `transport.js` gets a corresponding check in the same commit
+that it cannot fire on a row whose host-side copy has also been removed. When
+in doubt the transport pass keeps the line: a world that is slightly too easy
+still teaches, and a world that is unsolvable teaches that the tool is broken.
+
+### The display cap is not an analysis cap
+
+The log pane caps how many rows it renders. Aggregating verbs (`count by`,
+`rate`, `gap`, `silence`, `unique`, `first`, `last`) run over the **full
+matched set** and must bypass that cap.
+
+**Why:** Ported from `nightshift/src/query.js:686-691`, whose comment records
+the same trap: "A detection rule that only saw the first 5000 rows of a busy
+source would silently miss anything late in the shift, which is both a wrong
+queue and the hardest kind of bug to notice: the alert simply is not there."
+
+**How to apply:** `query.run` takes an explicit `limit`; the UI passes the
+display cap and every aggregate stage passes `Infinity`. At Firehose tier a
+`gap` that silently examined only the first 5,000 of 700,000 rows would report
+no loss on a world built to have loss, and nothing in the interface would say
+so. Any new stage is aggregate until proven otherwise.
+
+### Severity is inverted, and the query language hides that
+
+`PRI = facility * 8 + severity`. Severity 0 is `emerg` and severity 7 is
+`debug`, so **lower is more severe**, which is backwards from every student's
+intuition.
+
+**Why:** RFC 5424 section 6.2.1. The build prompt, section 5, asks for one
+dedicated line about it on the help card.
+
+**How to apply:** `SEVERITIES` carries `urgency = 7 - num`, and every ordering
+comparison in the query language is on `urgency`, never on `num`. So
+`severity<=err` means "err and worse" and reads correctly. The inversion is
+explained in a comment at the point of use in `model.js`, in the help card, and
+in `docs/student.html`. Do not add a second comparison path on the raw number;
+one query that reads backwards undoes the whole teaching point.
+
+### No functional offensive content
+
+Attacker behaviour is log metadata only. There is no field anywhere in the model
+that holds an executable command line.
+
+**Why:** Standing house constraint, carried from `nightshift/CLAUDE.md` and
+restated in the build prompt, section 14.
+
+**How to apply:** Enforce it by architecture rather than by review. Security
+faults carry a bounded vocabulary of descriptive phrases interned into the
+message dictionary, so the renderer *cannot* print a payload because the data to
+print does not exist. If a new fault seems to need a command line, it needs a
+phrase instead.
+
+### Hard constraints
+
+From `w:\tools\CLAUDE.md`, restated because these are the ones a new build is
+most likely to break.
+
+- **No build step.** No bundler, no transpiler, no `package.json`, no
+  `node_modules`.
+- **No external resources.** Nothing with an `http:`, `https:`, or
+  protocol-relative `src` or `href`.
+- **`file://` must work.** Double-clicking `index.html` runs the application.
+- **No frameworks.** Ordered classic `<script>` tags under one global
+  `Firehose` namespace, not ES modules.
+- **Script order is dependency order.** A lower module never reaches up.
+- **Theming is token-only.** See section 5.
+- **Firefox reload resets to defaults**, clearing only `firehose.*` keys by
+  name.
+- **Persistence is limited** to theme, high-visibility, faculty passphrase, and
+  the first-run welcome flag. Environment state is never persisted.
+- **No live syslog listener, no network egress, no real customer data.**
+- **Never an em dash or an en dash**, anywhere, including commit messages.
+- **No ellipsis on a label.**
+- **Attribution is Ohio University, ECT Dept.**
+- **`w:\tools\firehose` is a public docroot.** Scratch lives in `w:\tools\fhdev`.
+- **Do not commit and never push.** `git-go.bat` is the user's to run.
+
+### Rejected, do not reintroduce
+
+- A live syslog listener, a real UDP socket, or any network egress.
+- Real malware, real payloads, or working offensive tooling of any kind.
+- Vendor-specific query syntax as the primary language. SPL and KQL are the
+  transfer targets, not the model.
+- A single collapsed score.
+- A full POSIX shell. The console is log-centric on purpose; Bashquest already
+  owns general CLI practice.
+- Subnet-gated `ssh` reachability. That is Hostbound's lesson and importing it
+  here dilutes both tools.
+- Hacker-movie theatrics. Two hundred thousand real log lines are pressure
+  enough.
+- Persisting environment progress. Reopening a code starts fresh.
+
+---
+
+## 2. Seeded generation
+
+### A pass consumes only its own stream, and never depends on a later pass
+
+The house pipeline: FNV-1a 32 of the code body into mulberry32, with derived
+streams spun off by XOR.
+
+| Stream | XOR constant | Draws |
+| --- | --- | --- |
+| main | none | org shape: site count, device counts, subnets, business hours, vendor mix, window length |
+| identity | `0x5BD1E995` | addresses, hostnames, roles, versions, forwarding config |
+| name | `0x27D4EB2F` | org, site, and department names |
+| baseline | `0x85EBCA6B` | normal chatter across the whole window, per device role |
+| fault | `0x9E3779B9` | which faults, which devices, stage timing |
+| herring | `0xC2B2AE35` | which red herrings, where, when |
+| transport | `0x7FEB352D` | loss, skew, suppression, relay rewriting, rotation. Runs last. |
+
+Pass order is baseline, then faults, then red herrings, then transport.
+
+**Why:** The build prompt, section 10, 2026-08-15, and the same discipline
+documented at `nightshift/src/rng.js:13-17` and `nightshift/src/world.js:9-30`.
+
+**How to apply:** Concretely, and each of these has already cost a sibling a
+bug.
+
+- `baseline.js` never asks whether a fault exists. It cannot; faults do not
+  exist yet when it runs.
+- `faults.js` **selects, it does not mutate**. Where a fault needs the baseline
+  to look a certain way, it scans the inventory in a deterministic order for a
+  device that already has that shape. It never edits a baseline row.
+- `herrings.js` may not reference faults. A herring that collides with one is
+  re-rolled from its own stream.
+- **No reject loop.** Draw from a pool one smaller and step over the already
+  chosen entry, so consumption is a fixed number of draws. A reject loop makes
+  consumption depend on its own luck, which breaks the discipline in the least
+  visible way possible.
+- Filler in the context registers is drawn **before** claims are merged, so
+  filler draw count never depends on how many claims arrived.
+- A pass's draw count may depend on the tier, which is fixed before generation
+  and mixed into the seed. It may never depend on a later pass's output.
+
+Break any of these and adding one fault type in a later milestone reshuffles
+every world at every seed. That surfaces months later as a student whose
+assigned code no longer matches the answer key, and it is almost impossible to
+diagnose after the fact. `model.fingerprint` is the tripwire.
+
+`0x7FEB352D` appears twice on purpose: as the transport stream constant and as
+an avalanche constant inside `rng.mix`. They are unrelated uses of the same
+well-known value. Do not "fix" either one.
+
+### Row indices recorded during generation are pre-sort
+
+`eventIndex.build` physically permutes every column into time order, and
+`world.remapRows` walks every recorded index through that permutation
+immediately afterwards, before anything reads them.
+
+**Why:** Nightshift's most expensive lesson, recorded at
+`nightshift/src/eventindex.js:112-123`. Measured on one of its worlds, **0 of
+107** recorded indices still pointed at their own event, and one of the four
+scoreboard values was structurally unsatisfiable for an entire milestone as a
+result. The failure is silent: the indices stay in range and simply address
+somebody else's event.
+
+**How to apply:** Anything new that records a row index during generation gets
+added to `remapRows` in the same commit. `w.rowMap` is the **inverse**
+permutation, `rowMap[preSortIndex] = postSortIndex`.
+
+### The time-sort comparator is a total order
+
+`(t[a] - t[b]) || (a - b)`.
+
+**Why:** Ported from `nightshift/src/eventindex.js`. Without the tie-break,
+determinism depends on the JavaScript engine's sort stability, which is a
+Firefox-only divergence that Nightshift found in week nine.
+
+**How to apply:** Every sort anywhere in the generator that could see equal keys
+carries an index tie-break. Firehose sorts on `tStated`, and a busy device
+emitting several lines in the same millisecond is normal, so ties are common
+rather than rare.
+
+### Scale, family, and fault count are mixed into the seed; the toggles are not
+
+`rng.mix(seed, scaleIdx, familyIdx, faultCountIdx)` folds the three values that
+genuinely change world shape into the world seed before generation. `hintsBit`
+and `transportIdx` are deliberately not mixed in.
+
+**Why:** The build prompt, section 12, 2026-08-15: "Build it this way from the
+start; retrofitting it is painful." Hostbound left the caveat that the same code
+at a different level is a different world; here all three shape values travel in
+the mode chars, so a code fully pins its world and the caveat never arises.
+
+**How to apply:** `seedFromCode` strips the mode chars and seeds only from the
+seven seed characters, so toggling hints leaves the world byte-identical.
+`transportIdx` changes only the projection, which runs last on its own stream,
+so it leaves the truth byte-identical too. Both facts are asserted in
+`fhdev/t_world.js`.
+
+### Solvability invariants
+
+Asserted by a sweep over 300 seeds times 5 tiers times 3 fault families before
+any release, driving the real JavaScript through `page.evaluate`.
+
+1. **Clean baseline.** With the fault pass disabled, no environment presents a
+   fault.
+2. **Root cause reachable.** Every fault's root cause is identifiable from the
+   collector alone, or from the collector plus at most three console visits.
+3. **Correlation required.** At Campus tier and above, no fault is solvable
+   from a single device's log.
+4. **Herring disprovability.** Every red herring has a specific record that
+   settles it, and that record is present in the generated world.
+5. **Transport never destroys.** No load-bearing line is absent from both the
+   collector and the reachable local log.
+6. **No orphan evidence.** No required evidence sits only in a log file, device
+   type, or command that this tier does not include.
+7. **Silence is not a giveaway.** Where a fault is discoverable by silence, the
+   world also contains at least one benign quiet device, so `silence` returns
+   more than one row.
+
+**Why:** The build prompt, section 10, 2026-08-15.
+
+**How to apply:** Invariants 3 and 5 do the heavy lifting, and 3 is the one most
+likely to be quietly violated by a new fault type. Never port the generator to
+Python to test it: a second implementation drifts. `opts.noFaults` and
+`opts.noHerrings` ship in the production code rather than only in the harness,
+because invariant 1 is the check most likely to break silently.
+
+---
+
+## 3. Share codes
+
+| Form | Meaning |
+| --- | --- |
+| `FH1-<M1><M2><SEED7>` | A playable environment. Nine-character body. |
+| `FHO-<M1><M2>` | Assignment code. Settings, no seed, so every student gets their own environment under identical parameters. |
+| `FH4-<PACKED><M1><M2><NONCE>` | Pinned fault. |
+| `#auth=` | URL-safe base64 of an authored environment JSON. |
+
+The two mode chars pack, in this order:
+
+```
+idx = ((((scaleIdx*3 + familyIdx)*3 + faultCountIdx)*3 + transportIdx)*2 + hintsBit)*2 + assignBit
+```
+
+`scaleIdx` 0 to 4 (Single to Firehose), `familyIdx` 0 to 2 (infra, security,
+mixed), `faultCountIdx` 0 to 2 (one, two, two with one a diversion),
+`transportIdx` 0 to 2 (clean, realistic, hostile), `hintsBit`, `assignBit`.
+Range 0 to 539 in two base36 characters, leaving 756 reserved values.
+
+### An out-of-range mode index is rejected, never clamped
+
+**Why:** Ported from `nightshift/src/codes.js:70-72`, which rejects a tier index
+beyond the shipped table rather than clamping it.
+
+**How to apply:** A code minted by a future version that added a scale tier must
+fail to load rather than quietly play at the wrong tier. A code that
+misdescribes its own world is worse than no code at all.
+
+### `resolveLoadCode(raw)` is the only entry point
+
+Wired to the boot hash, `hashchange`, the footer code box, and the menu Load
+prompt.
+
+**Why:** The build prompt, section 12, and the same contract in Hostbound,
+DigSite, and Nightshift.
+
+**How to apply:** `FHO_RE` stays out of `CODE_RE`, so an assignment code can
+never reach the generator. Resolving an `FHO-` code sets the settings globals as
+a side effect and mints a fresh `FH1-` that takes over `location.hash`, so a
+student's own reloads reproduce their own environment.
+
+---
+
+## 4. Grading
+
+Sandbox is the default: no clock, no score, no finding form. An `FHO-` or `FH4-`
+code, or the menu, switches on assignment mode.
+
+The finding form asks for the root cause device, the fault class from a fixed
+list, the **stated** time of the earliest evidence line, the affected devices,
+and pinned evidence of which at least one line must come from a device other
+than the root cause.
+
+### Four scoreboard values, never collapsed into one
+
+1. **Root cause.** Correct device and correct fault class, reported separately.
+2. **Scope.** Affected devices found, missed, and over-claimed, with
+   over-claiming its own number.
+3. **Timeline.** First-occurrence accuracy against tolerance, and whether the
+   student used stated or arrival time.
+4. **Method.** How many distinct devices the evidence spans, and whether the
+   earliest available evidence line was found.
+
+**Why:** The build prompt, section 13, and the SubAtlas rule it cites.
+
+**How to apply:** Collapsing them into a percentage destroys precisely the
+information the student needs. Naming the right box and the wrong mechanism is a
+different error from the reverse, so those two stay separate inside value 1 as
+well. Grading is entirely client side, so there is no answer key to distribute.
+
+---
+
+## 5. Conventions resolved once
+
+Places where the siblings disagree with each other or with the standard.
+Deciding here is cheaper than rediscovering it twice.
+
+### Dispatch: `data-action` for verbs, purpose-named attributes for selection
+
+One delegated listener per static container, bound once to an element that
+`index.html` declares and JavaScript never replaces.
+
+**Why:** ENE and `w:\tools\CLAUDE.md` mandate `data-action="verb-noun"`.
+Nightshift has no `data-action` at all and uses `data-act` plus `data-row`,
+`data-tab`, `data-alert`. The delegation rule is Nightshift's, stated at
+`nightshift/src/ui.js:423-428`: "Nothing here re-binds on repaint, so a repaint
+can never leak listeners."
+
+**How to apply:** Buttons carry `data-action`. Rows and tabs carry
+`data-row`, `data-device`, `data-tab`. Never attach a handler to an element the
+renderer will replace; attach to its container and use `closest`.
+
+### Theming is token-only, on `body.dark`
+
+One `:root` block declares every colour, font, and dimension under the five
+comment headings Brand, Surfaces, State, Type, Layout. **One `body.dark` block
+re-declares those same properties and nothing else.** Responsive breakpoints
+re-declare tokens rather than rewriting rules. JavaScript resolves `auto`
+through `matchMedia` and toggles the class.
+
+**Why:** `w:\tools\CLAUDE.md` mandates it and quotes ENE's `isDarkActive()` as
+the model. User confirmed 2026-08-15 when asked, choosing it over Nightshift's
+`html[data-theme]` approach.
+
+**How to apply:** The advantage being bought is that the dark palette is written
+**once**. Nightshift and the portal theme on `html[data-theme]` and consequently
+declare every dark token twice, once for `[data-theme="dark"]` and again inside
+a `prefers-color-scheme` media query for `[data-theme="auto"]`, where the two
+can drift. Targeted `body.dark .thing` overrides are a last resort; ENE has
+about 16 across 4,300 lines and almost all are SVG fill or stroke. If you are
+writing the seventeenth, the value wants to be a token.
+
+### Both boot guards
+
+`app.js` ends with `if (!window.__skipAppInit) document.addEventListener(...)`,
+and `boot()` opens with a DOM guard that returns when the app shell is absent.
+
+**Why:** `w:\tools\CLAUDE.md` requires `__skipAppInit` from the first commit and
+`scan.py` warns without it. Neither DigSite nor Nightshift ships it; both use a
+DOM guard instead, which is what makes `jsrun.py` work.
+
+**How to apply:** Keep both. The first satisfies the standard and the scan; the
+second is what lets `fhdev/jsrun.py` load the real shipped sources into a blank
+headless page with no DOM at all and drive the generator directly. That is the
+single most valuable structural affordance in the family and it costs one line.
+
+### Never a literal control byte in source
+
+Write `'\u0000'`, not an embedded 0x00.
+
+**Why:** `nightshift/src/detect.js` embeds real 0x00 and 0x01 bytes as key
+separators. Grep tools therefore classify the file as binary and skip it by
+default, which silently hides it from any content search.
+
+**How to apply:** Use `'\u0000'` for a composite key separator, or better, join
+with a character that cannot occur in the parts.
+
+### Modules are created when a milestone needs them, never stubbed
+
+**Why:** `scan.py` requires every `src/*.js` on disk to be loaded by
+`index.html`, and `w:\tools\firehose` is a public docroot, so a near-empty stub
+is a file published on the web for no reason.
+
+**How to apply:** The intended final load order is recorded in `README.md` so it
+never has to be rediscovered. A milestone adds its modules to `index.html` and
+`scan-deps.json` in the same commit that creates them. `transport.js` is the one
+deliberate exception: it shipped in M1 as a documented no-op, because the truth
+versus projection split has to exist before anything reads through it.
+
+---
+
+## 6. Verification
+
+Harnesses live in `w:\tools\fhdev`, never in the application directory.
+
+- `python scan.py firehose` from `w:\tools` before anything ships.
+- `fhdev/jsrun.py` loads the shipped `src/*.js` into a blank headless page and
+  evaluates a `t_*.js` script against them, so the tests exercise the actual
+  shipped code rather than a port of it.
+- `fhdev/shot.py` loads `index.html` over `file://`, runs a scripted
+  interaction, writes `fhshot.png`, and prints console errors. **Then read the
+  PNG.** Do not ask the user for a screenshot of something that can be rendered.
+
+### Harnesses live in fhdev, not in a testing/ directory
+
+**Why:** User decision, 2026-08-15, when asked to resolve the tension between
+`w:\tools\CLAUDE.md:226`, which lists `testing/` inside the app directory, and
+`w:\tools\CLAUDE.md:606-608` and `:724-731`, which say all three harness types
+live in the sibling `<xx>dev` and never in the application directory. Nightshift,
+the closest sibling, has no `testing/` at all.
+
+**How to apply:** Name a harness after the `TODO.md` row that introduced it.
+Nothing test-related is published on the docroot.
+
+---
+
+## 7. As built (Milestone 1)
+
+Recorded at the close of M1.
+
+---
+
+## 8. Standing rules from the user
+
+### TODO.md follows the ENE document shape
+
+`TODO.md` is built to `w:\ene\TODO.md`: a status legend at the top
+(**DONE** landed, **QUEUED** scoped but not built, **DEFERRED** explicitly
+skipped with the reason noted), one markdown table per section, newest first
+inside `Done`, and **dense prose Notes cells that earn their length**. A Notes
+cell carries the root cause, the fix, what was deliberately not done, and the
+harness that covers it. A row that says "handles rendering" is not worth the
+line it occupies.
+
+IDs are area-prefixed and are the naming key for the whole project: a row's ID
+names the harness that proves it and appears in a source comment at the code it
+introduced.
+
+**Why:** User explicit instruction, 2026-08-15: "create a TODO.md like the one
+used in W:\ene".
+
+**How to apply:** Take ENE's shape, not its section order or its columns; those
+are governed by the two rules below, both of which are more recent. Where the
+two conflict, the specific instruction wins over the general "like ENE". So the
+legend, the dense Notes cells, the area-prefixed IDs and the newest-first Done
+ordering are ENE's; the section order and the five columns are not.
+
+### TODO.md columns are ID, Size, Feature, Notes, Dependencies
+
+Every table in `TODO.md` uses that column order. Size is the second column, not
+the third, and it is headed **Size** rather than **Tier**. `Remaining` carries a
+fifth column, **Dependencies**, listing the row IDs that must land first, with
+`None` where a row can be picked up as it stands. There is no `Status` column:
+the section a row sits in is its status.
+
+**Why:** User explicit instruction, 2026-08-15, recorded in
+`nightshift/CLAUDE.md` section 10: "in todo size should be it's own column.
+Sort by size. Add right most column that shows dependancies," then "Colums
+should be ID size Feature (replace gist with Notes) Dependancies." It is a
+house-wide rule, not a Nightshift-local one, so Firehose adopts it from its
+first commit.
+
+**How to apply:** This is a **conscious divergence from the
+`| ID | Feature | Tier | Notes |` shape in `w:\tools\CLAUDE.md`**; do not
+normalise it back. The sort rule is unchanged and still binding: order by Size S
+to M to L to XL, then by ID within a size, re-sorting on every edit that adds,
+removes, or re-sizes a row. It applies to `Done` as well as to `Remaining`.
+`Dependencies` restates what the `Notes` prose already says, so the two must be
+edited together or they drift. When summarizing the table in chat, use the same
+five columns in the same order rather than grouping by size under headings.
+
+### Report TODO state as Done, then current, then notes and next steps
+
+`TODO.md` sections run `Done`, `Remaining`, `Notes`, `Suggested next steps`, in
+that order, and **any report of TODO state in chat uses the same order**.
+
+**Nothing comes before the Done table.** No summary sentence, no "here is what
+shipped", no status preamble. The Done table is the opening.
+
+**Why:** User explicit standing rule, 2026-08-15, recorded in
+`nightshift/CLAUDE.md` section 10: "ALWAYS show Done first, then table of
+current, last show any notes along with suggestions of next steps." It was
+restated verbatim the same day after a report opened with a one-line summary
+above the Done table, which is why the no-preamble sentence is written out
+separately rather than left implied. Restated a third time to this project on
+the same day, immediately after the instruction to build `TODO.md` like ENE's:
+"with TODO ALWAYS show Done first, then table of current, last show any notes
+along with suggestions of next stesp". Three statements in one day is the
+strongest signal in either project's history, and it is the reason this rule
+outranks ENE's own section order.
+
+**How to apply:** The word is ALWAYS, so it governs a one-line status answer as
+much as a full dump, and it applies whether or not the user asked for the todos.
+This reorders and renames the four sections given in `w:\tools\CLAUDE.md`
+(`Remaining`, `Deferred`, `Done`, `Suggested next pick`); the content of each is
+unchanged, and `Deferred` rows live under `Notes` with their reason.
+`Suggested next steps` argues from dependency and payoff, never from difficulty,
+since the umbrella rule against a hardest-first build order still stands.
+
+### Milestones stop and report
+
+Six milestones. Stop at the end of each, report state, and wait.
+
+**Why:** The build prompt, section 17, 2026-08-15: "Stop at the end of each,
+report state, and wait."
+
+**How to apply:** Do not roll into the next milestone because the current one
+finished early. The report follows the Done-first rule above.
