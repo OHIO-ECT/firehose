@@ -433,29 +433,46 @@ separated by hairlines, `.drawer-toggle-state` pills carrying the state, and a
 red `.drawer-item-danger` row. The hamburger itself is `.btn-tertiary`,
 bordered in Putnam at normal weight rather than in green.
 
-**The menu grows leftward from the hamburger, never downward from it.** The
-drawer opens beside the button with its top level with the button, and a
-`.drawer-popout` submenu opens as a further column to the drawer's left,
-top-aligned with the drawer rather than with its own parent row. Button,
-drawer, submenu: one horizontal expansion out of the corner, right to left.
+**The drawer hangs below the toolbar; a submenu opens to its LEFT, level with
+the row that spawned it.** ENE's positioning is copied number for number:
+drawer at `button.bottom + 4` and `right: 16px`; submenu at
+`right = innerWidth - parentRow.left + 6` and `top = parentRow.top`, lifted
+only when it would otherwise run off the bottom of the window.
 
 The rows are ordered the way ENE orders its drawer: **actions first**
 (New Environment, Scale, Load Code), then a single `Share` section heading,
 then a **Settings** submenu holding the display preferences with the
-destructive row last, then Help, then a **More** submenu carrying Getting
-Started, Documentation and About. The principle is that a menu is read top to
-bottom by somebody who already knows what they want, so things done often sit
-above things read once.
+destructive row last, then the reference and credits rows (Query Reference,
+Getting Started, Documentation, About). The principle is that a menu is read
+top to bottom by somebody who already knows what they want, so things done
+often sit above things read once, and About is the last row.
 
-**Why:** User instruction, 2026-08-15: "make main menu visually match ENE main
-menu", then "main menu drawers should pop out to the left and the open down",
-then, correcting it, "main menu drawers need to open to the left not down."
-The class names and every measurement are lifted from `w:\ene\styles.css`
-around lines 3746 to 4015, so the two stay recognisably one family. ENE's own
-comment gives the reason left is the right direction for a submenu: these
-drawers anchor to the right edge of the toolbar, so a left-side popout is the
-one that stays on screen. The **direction of the main drawer is where Firehose
-departs from ENE**, whose drawer drops below its button.
+**Two places this differs from ENE, both on instruction.** ENE keeps its Dark
+Mode toggle at the top level; here the display preferences and Clear Local Data
+are inside Settings. And ENE hides Getting Started, Docs and About behind a
+`More` flyout; here they are top-level rows, because a submenu that exists only
+to hold three links is a click in front of the two things a new student most
+needs to find.
+
+**Why:** User instruction, 2026-08-15, over four messages: "make main menu
+visually match ENE main menu", "main menu drawers should pop out to the left
+and the open down", "main menu drawers need to open to the left not down"
+(twice), and finally "make main menu work same way ENE main menu works."
+Class names and measurements come from `w:\ene\styles.css:3746-4015`;
+positioning comes from ENE's `toggleHamburgerDrawer` and `positionPopout` in
+`w:\ene\app.js` around lines 44238 and 45004.
+
+**Two wrong attempts, and they failed the same way**, which is the part worth
+keeping: both solved the horizontal question and let the vertical one fall out
+of it. Anchoring the drawer's top to the BUTTON put it at y=8 over the toolbar.
+Top-aligning every submenu to the DRAWER detached it from the row it came from,
+so clicking Scale opened a panel nowhere near Scale. **The two axes are
+separate decisions.** Horizontally a submenu opens left because that is the
+side with room; vertically it starts at its parent row because it is a
+continuation of that row.
+
+The lesson for next time: when an instruction about direction is repeated
+unchanged, stop re-reading the words and go read the code being pointed at.
 
 **How to apply:** Three mechanics are load-bearing and were all learned from
 ENE rather than invented.
@@ -463,19 +480,20 @@ ENE rather than invented.
 - **The drawer is a body-level sibling.** Nested in the toolbar it would be
   clipped by the header and would inherit its stacking context.
 - **The popout is `position: fixed`**, with its `top` and `right` written by
-  JavaScript from the **drawer's** `getBoundingClientRect()`, not its parent
-  row's. The drawer scrolls, and `overflow-y: auto` implicitly clips
-  `overflow-x` too, so an absolutely positioned popout would be cut off at the
-  drawer's edge.
-- **Top-aligning the submenu to the drawer is what makes the menu read as
-  opening sideways.** Started at its own row, a submenu visibly falls away
-  downward, and a row near the bottom of a long drawer would open its submenu
-  most of the way down the window. Top-aligned, the two panels sit as a pair.
-- **Measure after showing, then pull back on screen.** Neither panel's size is
-  known until it is laid out. The drawer is lifted when it would run off the
-  bottom; a submenu with no room on the left is flipped to the drawer's right
-  rather than pushed off the edge. `GAP` and `EDGE` are the only two numbers
-  involved and both are named.
+  JavaScript from its **parent row's** `getBoundingClientRect()`. The drawer
+  scrolls, and `overflow-y: auto` implicitly clips `overflow-x` too, so an
+  absolutely positioned popout would be cut off at the drawer's edge.
+- **A long submenu is shifted up, never off.** Its height is already capped by
+  the stylesheet, so a list taller than the viewport pins near the top and
+  scrolls inside itself. Without the shift, a fixed-position popout anchored
+  partway down the drawer pushes its lower rows below the viewport where
+  scrolling cannot reach them. ENE hit this and documented it.
+- **Two additions ENE does not have**, both small and both safety nets. The
+  drawer's top is floored at the toolbar's own bottom, because ENE's
+  `button.bottom + 4` lands a few pixels inside a taller bar and clips the
+  green rule along its edge. And a submenu with no room on the left flips to
+  the drawer's right rather than going off the edge, which only fires on a
+  window too narrow to hold both panels.
 - **The popout is a SIBLING of its parent row, not a child of it**, and this
   is the one place Firehose deliberately departs from ENE's markup. ENE nests
   the submenu inside the parent `<button>`, which is invalid (a button may not

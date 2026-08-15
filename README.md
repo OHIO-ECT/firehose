@@ -47,13 +47,13 @@ of contents are hand-maintained: a new `<h2 id>` or `<h3 id>` needs a matching
 `<li>` in the same commit.
 
 The same material is reachable without leaving the app: **Getting Started**
-opens on first run and lives under **More** on the menu, **Query Reference** is
-both a menu row and the `help` link above the query bar, and
-**More, Documentation** opens the guides in a new tab.
+opens on first run and is a menu row ever after, **Query Reference** is both a
+menu row and the `help` link above the query bar, and **Documentation** opens
+the guides in a new tab.
 
 The menu is ordered the way ENE orders its drawer: actions first, one section
 heading, a **Settings** submenu holding the display preferences and the
-destructive row, then Help, then a **More** submenu for the things read once.
+destructive row, then the reference and credits rows.
 
 [CLAUDE.md](CLAUDE.md) is the design document: the rationale behind each
 decision and the rules that must not be broken. [TODO.md](TODO.md) is the

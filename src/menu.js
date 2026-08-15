@@ -120,16 +120,18 @@
    *   actions first, unlabelled     what you came to the menu to DO
    *   one section heading           the only visual break
    *   Settings, as a submenu        preferences, and the destructive row last
-   *   Help                          the reference you reach for mid-task
-   *   More, as a submenu            orientation and credits, out of the way
+   *   reference and credits         read mid-task, then read once
    *
    * The principle is that a menu is read top to bottom by someone who already
    * knows what they want, so the things done often are above the things read
-   * once. About is the last row of the last submenu on purpose.
+   * once. About is the last row on purpose.
    *
-   * Display preferences and Clear Local Data live inside Settings rather than
-   * on the top level. ENE keeps its Dark Mode toggle at the top level, which
-   * is the one place Firehose deliberately differs, on instruction.
+   * TWO PLACES THIS DIFFERS FROM ENE, both on instruction. ENE keeps its Dark
+   * Mode toggle at the top level; here the display preferences and Clear Local
+   * Data are inside Settings. And ENE hides Getting Started, Docs and About
+   * behind a More flyout; here they are top-level rows, because a submenu that
+   * exists only to hold three links is a click in front of the two things a
+   * new student most needs to find.
    */
   var ITEMS = [
     { act: 'new', label: 'New Environment' },
@@ -141,7 +143,9 @@
 
     { popout: 'settings', label: 'Settings', build: buildSettingsPopout },
     { act: 'help', label: 'Query Reference' },
-    { popout: 'more', label: 'More', build: buildMorePopout }
+    { act: 'started', label: 'Getting Started' },
+    { act: 'docs', label: 'Documentation' },
+    { act: 'about', label: 'About' }
   ];
 
   // Rows that live inside a popout. Declared separately so refreshBadges can
@@ -168,17 +172,6 @@
       act: 'clear', label: 'Clear Local Data', danger: true,
       title: 'Reset theme and accessibility preferences. Nothing else is stored.'
     }));
-  }
-
-  /*
-   * More: orientation and credits. Read once and then never again, which is
-   * why ENE puts the same three behind a flyout rather than spending three
-   * top-level rows on them.
-   */
-  function buildMorePopout(pop) {
-    pop.appendChild(makeRow({ act: 'started', label: 'Getting Started' }));
-    pop.appendChild(makeRow({ act: 'docs', label: 'Documentation' }));
-    pop.appendChild(makeRow({ act: 'about', label: 'About' }));
   }
 
   /*
@@ -286,22 +279,25 @@
   }
 
   /*
-   * THE MENU GROWS LEFTWARD FROM THE HAMBURGER, NEVER DOWNWARD FROM IT.
+   * PANELS EXPAND LEFTWARD; NEITHER ONE COVERS THE TOOLBAR.
    *
-   * The drawer opens beside the button, its top level with the button rather
-   * than hanging under it, and a submenu opens as a further column to the
-   * drawer's left. So the whole menu reads as one horizontal expansion out of
-   * the corner: button, drawer, submenu, right to left.
+   * The drawer hangs just below the toolbar, its right edge against the
+   * hamburger's left edge. A submenu opens as a further column to the drawer's
+   * left, level with the row that spawned it. This is ENE's arrangement.
    *
-   * This is a deliberate departure from ENE, whose drawer drops below its
-   * button. User instruction, 2026-08-15: "main menu drawers need to open to
-   * the left not down."
+   * Two earlier attempts got this wrong and both are worth recording, because
+   * the failure was the same each time: solving the horizontal question and
+   * then letting the vertical one fall out of it. Anchoring the drawer's top
+   * to the BUTTON put it at y=8 and laid it over the toolbar; top-aligning
+   * every submenu to the DRAWER detached it from the row it came from, so
+   * clicking Scale opened a panel nowhere near Scale. The two axes are
+   * separate decisions.
    *
    * Positioned at open time rather than nested in the toolbar, which IS ENE's
    * arrangement and is kept: nested, the drawer would be clipped by the header
    * and would inherit its stacking context.
    *
-   * Everything is measured AFTER the drawer is shown, because a menu wider or
+   * Everything is measured AFTER the panel is shown, because a menu wider or
    * taller than the space available has to be pulled back on screen and its
    * size is not known until it is laid out.
    */
@@ -325,28 +321,35 @@
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
   }
 
+  /*
+   * ENE's `toggleHamburgerDrawer`, number for number: four pixels below the
+   * button, sixteen in from the window's right edge. The drawer therefore
+   * hangs under the hamburger and never lies over the toolbar.
+   *
+   * The right edge is pinned to the WINDOW rather than measured off the
+   * button, which is ENE's choice and the more stable one: the button moves as
+   * the toolbar reflows, and a drawer that shifted with it would appear to
+   * drift between openings.
+   */
   function placeDrawer() {
-    var d = $('fh-menu'), btn = $('fh-menu-btn');
-    var r = btn.getBoundingClientRect();
-    var box = d.getBoundingClientRect();
-
-    // Beside the button, opening left.
-    var right = window.innerWidth - r.left + GAP;
-    if (window.innerWidth - right - box.width < EDGE) {
-      right = Math.max(0, window.innerWidth - EDGE - box.width);
-    }
-    d.style.right = Math.round(right) + 'px';
-
-    // Level with the button, lifted only if it would run off the bottom.
-    var top = r.top;
-    if (top + box.height > window.innerHeight - EDGE) {
-      top = Math.max(EDGE, window.innerHeight - EDGE - box.height);
-    }
-    d.style.top = Math.round(top) + 'px';
+    var d = $('fh-menu'), btn = $('fh-menu-btn'), bar = $('fh-toolbar');
+    var rect = btn.getBoundingClientRect();
+    /*
+     * ENE's formula is button.bottom + 4, floored here at the toolbar's own
+     * bottom. The button is centred in a taller bar, so ENE's figure alone
+     * lands a few pixels inside it and clips the green rule along its edge.
+     * Same intent, same gap, one fewer artefact.
+     */
+    var below = Math.max(rect.bottom, bar.getBoundingClientRect().bottom);
+    d.style.top = (below + DRAWER_GAP) + 'px';
+    d.style.right = DRAWER_EDGE + 'px';
+    d.style.left = 'auto';
   }
 
-  var GAP = 6;    // breathing room between the button, the drawer and a submenu
-  var EDGE = 8;   // closest anything gets to a window edge
+  // ENE's numbers, kept as its numbers so the two menus sit identically.
+  var DRAWER_GAP = 4;    // between the hamburger and the drawer under it
+  var DRAWER_EDGE = 16;  // drawer's right edge in from the window
+  var POP_PAD = 6;       // between the drawer and a submenu, and at the screen edge
 
   function menuIsOpen() { return !$('fh-menu').hidden; }
 
@@ -362,13 +365,13 @@
   }
 
   /*
-   * Open a submenu as a further column to the LEFT of the drawer, TOP-ALIGNED
-   * WITH THE DRAWER rather than dropping from its own parent row.
+   * Open a submenu as a further column to the LEFT of the drawer, LEVEL WITH
+   * THE ROW THAT SPAWNED IT.
    *
-   * Aligning to the drawer is what makes the menu read as opening sideways: a
-   * submenu that started at its own row would visibly fall away downward, and
-   * a row near the bottom of a long drawer would open its submenu most of the
-   * way down the window. Top-aligned, the two panels sit as a pair.
+   * Anchoring to the row is the point: a submenu is a continuation of the row
+   * it came from, so it has to start there or the connection is lost. Aligning
+   * every submenu to the drawer's top instead was tried and was worse, because
+   * clicking Scale opened a panel nowhere near Scale.
    *
    * Everything is measured after the popout is shown, because its size is not
    * known until it is laid out, and a submenu with no room on the left has to
@@ -386,23 +389,34 @@
     if (!pop) return;
     pop.classList.add('is-open');
 
-    var dr = $('fh-menu').getBoundingClientRect();
-
+    // ENE's positionPopout, number for number.
+    var rect = parent.getBoundingClientRect();
     pop.style.left = 'auto';
-    pop.style.right = Math.round(window.innerWidth - dr.left + GAP) + 'px';
-    pop.style.top = Math.round(dr.top) + 'px';
+    pop.style.right = (window.innerWidth - rect.left + POP_PAD) + 'px';
 
+    /*
+     * Anchored beside the parent row, but a long submenu that would run off
+     * the bottom is shifted up so the whole box stays reachable. The height is
+     * already capped by the stylesheet, so a list taller than the viewport
+     * pins near the top and scrolls inside itself. Without this, a
+     * fixed-position popout anchored partway down the drawer pushes its lower
+     * rows below the viewport where scrolling cannot reach them, which is a
+     * bug ENE hit and documented.
+     */
+    var ph = pop.offsetHeight;
+    var maxBottom = window.innerHeight - POP_PAD;
+    var top = rect.top;
+    if (top + ph > maxBottom) top = Math.max(POP_PAD, maxBottom - ph);
+    pop.style.top = top + 'px';
+
+    // Not in ENE: on a window too narrow to hold drawer plus submenu, put the
+    // submenu on the drawer's other side rather than off the left edge.
     var box = pop.getBoundingClientRect();
-
-    // No room to the left: put it on the other side rather than off screen.
-    if (box.left < EDGE) {
+    if (box.left < POP_PAD) {
+      var dr = $('fh-menu').getBoundingClientRect();
       pop.style.right = 'auto';
-      pop.style.left = Math.round(Math.min(dr.right + GAP,
-        window.innerWidth - EDGE - box.width)) + 'px';
-    }
-
-    if (dr.top + box.height > window.innerHeight - EDGE) {
-      pop.style.top = Math.max(EDGE, window.innerHeight - EDGE - box.height) + 'px';
+      pop.style.left = Math.round(Math.min(dr.right + POP_PAD,
+        window.innerWidth - POP_PAD - box.width)) + 'px';
     }
   }
 
@@ -618,7 +632,7 @@
 
     f.appendChild(el('p', 'fh-note',
       'The full grammar is on the menu under Query Reference, and the guides are under '
-      + 'More, Documentation. This card is under More, Getting Started whenever you want it '
+      + 'Documentation. This card is on the menu under Getting Started whenever you want it '
       + 'back.'));
     return f;
   }
