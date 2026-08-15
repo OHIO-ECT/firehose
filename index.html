@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Firehose | Interactive Zone @ ECT</title>
+  <link rel="icon" type="image/png" href="images/ducky-small-canvas-clear-firehose.png">
+  <link rel="apple-touch-icon" href="images/ducky-small-canvas-clear-firehose.png">
+  <link rel="stylesheet" href="../iz.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- The ONLY page header. Brand and live state on the left, the scale
+       readout filling the middle, tools on the right, hamburger last.
+
+       There is deliberately no ECT header band. ENE has none and Nightshift
+       dropped it citing ENE; the three panes want every pixel, because the
+       collector pane IS the work. The Ohio University, Scripps College of
+       Communications and J. Warren McClure School attribution lives in the
+       About modal, which is what the standard requires of an application that
+       omits the band. -->
+  <header class="fh-toolbar" id="fh-toolbar">
+    <div class="brand">
+      <img class="brand-mark" src="images/ducky-small-canvas-clear-firehose.png" alt="Firehose">
+      <span class="brand-text" title="Firehose, centralized logging and correlation">
+        <span class="brand-text-full">Firehose</span>
+        <span class="brand-text-short">FH</span>
+      </span>
+      <span class="fh-scale">
+        <span class="fh-scale-tier" id="fh-scale-tier">no environment</span>
+        <span class="fh-scale-sub" id="fh-scale-sub">load a code to begin</span>
+      </span>
+    </div>
+
+    <!-- The window readout fills the middle, so the bar keeps the same
+         space-between rhythm as ENE's toolbar without an empty gap. It shows
+         the span the environment covers and the timezone the query bar speaks
+         in, which is the fact a student needs before typing `since 14:00`. -->
+    <span class="fh-window" id="fh-window" title="The span this environment covers, in the primary site's local time"></span>
+
+    <div class="tools">
+      <span class="fh-received" id="fh-received" title="Messages the collector holds"></span>
+      <span class="fh-code-box">
+        <label for="fh-code" class="fh-code-label">Code</label>
+        <input id="fh-code" class="fh-code-input" spellcheck="false" autocomplete="off"
+               aria-label="Environment code. Type a code and press Enter to load it.">
+      </span>
+      <button type="button" class="fh-btn" data-action="new-environment"
+              title="Generate a fresh environment at the current settings">New</button>
+      <!-- The hamburger is deliberately the odd one out on this bar, bordered
+           in Putnam rather than green and at normal weight, exactly as ENE's
+           .btn-tertiary is, so the menu reads as chrome rather than as one
+           more action. -->
+      <div class="fh-hamburger">
+        <button id="fh-menu-btn" class="btn-tertiary" type="button"
+                aria-haspopup="true" aria-expanded="false" aria-controls="fh-menu"
+                aria-label="Menu" title="Menu">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="fh-main" id="fh-main">
+
+    <!-- DEVICES. The inventory, which is also what `silence` iterates. -->
+    <section class="fh-pane fh-devices" id="fh-device-pane" aria-label="Devices">
+      <div class="fh-pane-head">
+        <span class="fh-pane-title">Devices</span>
+        <span class="fh-pane-meta" id="fh-device-meta"></span>
+      </div>
+      <div class="fh-device-filter">
+        <input id="fh-device-search" class="fh-device-input" spellcheck="false" autocomplete="off"
+               placeholder="filter devices" aria-label="Filter the device list">
+      </div>
+      <div class="fh-device-scroll" id="fh-device-scroll" tabindex="0">
+        <div class="fh-device-spacer" id="fh-device-spacer"></div>
+        <div class="fh-device-rows" id="fh-device-rows" role="list"></div>
+      </div>
+    </section>
+
+    <!-- COLLECTOR. The received stream, virtualized. -->
+    <section class="fh-pane fh-collector" id="fh-log-pane" aria-label="Collector">
+      <div class="fh-pane-head">
+        <span class="fh-pane-title">Collector</span>
+        <span class="fh-pane-meta" id="fh-log-meta"></span>
+        <button type="button" class="fh-linkbtn" data-action="toggle-view" id="fh-log-view"
+                title="Switch between the decoded grid and the raw wire line">raw</button>
+        <button type="button" class="fh-linkbtn" data-action="toggle-format" id="fh-log-format" hidden
+                title="Render the same events in the other wire format">as 5424</button>
+        <button type="button" class="fh-linkbtn" data-action="toggle-follow" id="fh-log-follow"
+                title="Stick to the newest messages, like tail -f">follow</button>
+        <button type="button" class="fh-linkbtn" data-action="open-help" id="fh-help-btn"
+                title="Query reference">help</button>
+      </div>
+      <form class="fh-querybar" id="fh-querybar" autocomplete="off">
+        <input id="fh-query" class="fh-query-input" spellcheck="false"
+               placeholder="severity&lt;=err last 30m | count by host | sort desc"
+               aria-label="Query expression">
+        <button type="submit" class="fh-btn" id="fh-run">Run</button>
+      </form>
+      <div class="fh-query-msg" id="fh-query-msg"></div>
+      <div class="fh-log-scroll" id="fh-log-scroll" tabindex="0">
+        <div class="fh-log-spacer" id="fh-log-spacer"></div>
+        <div class="fh-log-rows" id="fh-log-rows"></div>
+      </div>
+      <div class="fh-log-foot" id="fh-log-foot"></div>
+    </section>
+
+    <!-- CONSOLE and CONTEXT. Both are stubs until milestones 4 and 3. -->
+    <section class="fh-pane fh-side" id="fh-side-pane" aria-label="Console and context">
+      <div class="fh-tabs" id="fh-tabs" role="tablist">
+        <button type="button" class="fh-tab fh-tab-on" data-tab="detail" role="tab" aria-selected="true">Detail</button>
+        <button type="button" class="fh-tab" data-tab="console" role="tab" aria-selected="false">Console</button>
+        <button type="button" class="fh-tab" data-tab="context" role="tab" aria-selected="false">Context</button>
+      </div>
+      <div class="fh-tabbody" id="fh-detail-body" role="tabpanel"></div>
+      <div class="fh-tabbody" id="fh-console-body" role="tabpanel" hidden></div>
+      <div class="fh-tabbody" id="fh-context-body" role="tabpanel" hidden></div>
+    </section>
+
+  </main>
+
+  <!-- The narrow-viewport affordance. Hidden by CSS above 760px, where all
+       three panes fit side by side; below it the layout collapses to one pane
+       at a time and this chooses which, rather than the stylesheet restating
+       the layout. -->
+  <nav class="fh-paneswitch" id="fh-paneswitch" aria-label="Pane">
+    <button type="button" data-pane="devices">Devices</button>
+    <button type="button" data-pane="collector" class="on">Collector</button>
+    <button type="button" data-pane="side">Detail</button>
+  </nav>
+
+  <!-- The hamburger drawer, matched to ENE's. It is a BODY-LEVEL SIBLING
+       positioned against the button at open time rather than a child of the
+       toolbar, which is ENE's arrangement and is what keeps it from being
+       clipped by the header and from inheriting its stacking context. -->
+  <nav id="fh-menu" class="dropdown-drawer" role="menu" aria-label="Menu" hidden></nav>
+
+  <!-- One modal, used for help, docs, about and the first-run card. -->
+  <div class="fh-modal" id="fh-modal" hidden>
+    <div class="fh-modal-card" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">
+      <div class="fh-modal-head">
+        <span id="fh-modal-title">Firehose</span>
+        <button type="button" class="fh-btn" data-action="close-modal" id="fh-modal-close"
+                aria-label="Close">Close</button>
+      </div>
+      <div class="fh-modal-body" id="fh-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="src/rng.js"></script>
+  <script src="src/names.js"></script>
+  <script src="src/model.js"></script>
+  <script src="src/codes.js"></script>
+  <script src="src/eventindex.js"></script>
+  <script src="src/query.js"></script>
+  <script src="src/inventory.js"></script>
+  <script src="src/baseline.js"></script>
+  <script src="src/transport.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/menu.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

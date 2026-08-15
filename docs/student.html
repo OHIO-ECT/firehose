@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Guide</title>
+<link rel="stylesheet" href="../../docs.css">
+<link rel="icon" href="../images/ducky-small-canvas-clear-firehose.png">
+</head>
+<body>
+<header class="page-header">
+  <a class="back-link" href="index.html">&larr; Docs index</a>
+  <h1>Student Guide</h1>
+  <p class="subtitle">The three panes, the query language in full, the two clocks, and the traps that make a message mean something other than what it says.</p>
+</header>
+<nav class="toc" aria-label="Table of contents">
+  <details open>
+    <summary>On this page</summary>
+    <ul>
+      <li><a href="#the-screen">The screen</a></li>
+      <li class="toc-sub"><a href="#devices-pane">Devices</a></li>
+      <li class="toc-sub"><a href="#collector-pane">Collector</a></li>
+      <li class="toc-sub"><a href="#detail-pane">Detail</a></li>
+      <li><a href="#reading-a-message">Reading a message</a></li>
+      <li class="toc-sub"><a href="#pri">PRI, facility and severity</a></li>
+      <li class="toc-sub"><a href="#severity-backwards">Severity runs backwards</a></li>
+      <li class="toc-sub"><a href="#the-formats">The three formats</a></li>
+      <li><a href="#the-query-language">The query language</a></li>
+      <li class="toc-sub"><a href="#bare-text">Bare text greps</a></li>
+      <li class="toc-sub"><a href="#fields">Fields and operators</a></li>
+      <li class="toc-sub"><a href="#regex-and-cidr">Regex and addresses</a></li>
+      <li class="toc-sub"><a href="#logic">Logic</a></li>
+      <li class="toc-sub"><a href="#time">Time windows</a></li>
+      <li class="toc-sub"><a href="#two-clocks">The two clocks</a></li>
+      <li class="toc-sub"><a href="#stages">Pipe stages</a></li>
+      <li class="toc-sub"><a href="#gap-and-silence">gap and silence</a></li>
+      <li class="toc-sub"><a href="#when-a-query-fails">When a query fails</a></li>
+      <li class="toc-divider"><a href="#the-traps">The traps</a></li>
+      <li class="toc-sub"><a href="#trap-udp">UDP loss</a></li>
+      <li class="toc-sub"><a href="#trap-skew">Clock skew</a></li>
+      <li class="toc-sub"><a href="#trap-timezone">Timezone</a></li>
+      <li class="toc-sub"><a href="#trap-relay">Relay rewrite</a></li>
+      <li class="toc-sub"><a href="#trap-ratelimit">Rate-limit suppression</a></li>
+      <li class="toc-sub"><a href="#trap-severity">Severity misuse</a></li>
+      <li class="toc-sub"><a href="#trap-silence">Silence</a></li>
+      <li><a href="#how-to-work-a-problem">How to work a problem</a></li>
+      <li><a href="#not-yet-built">Not yet built</a></li>
+    </ul>
+  </details>
+</nav>
+<main class="doc-body">
+
+<p>Firehose is a syslog collector. Every message in the centre pane arrived over
+the network from one of the devices on the left. Your job is to work out what
+happened to the <em>system</em>, which is never something one device's log can
+tell you.</p>
+
+<h2 id="the-screen">The screen</h2>
+
+<h3 id="devices-pane">Devices</h3>
+<p>The inventory: every device that is supposed to be reporting. Each row shows
+the hostname, what it is, and its address. The coloured dot is <strong>derived
+from when the collector last heard from that device</strong>, so a device going
+quiet greys out on its own without anything having to notice:</p>
+<ul>
+  <li><strong>Green</strong> - heard from within the last ten minutes.</li>
+  <li><strong>Amber</strong> - quiet for ten to thirty minutes.</li>
+  <li><strong>Grey</strong> - quiet for over thirty minutes.</li>
+  <li><strong>Hollow</strong> - never heard from at all, or decommissioned.</li>
+</ul>
+<p>Click a device to filter the collector to it. Click it again to clear the
+filter. Hover for its site, transport, and where it forwards to. The box at the
+top filters the list itself by hostname, role, site or address.</p>
+
+<h3 id="collector-pane">Collector</h3>
+<p>The received stream, and where the work happens. Two views, toggled with the
+<strong>raw</strong> link in the pane header:</p>
+<ul>
+  <li><strong>raw</strong> - the exact bytes that came off the wire, in whatever
+    format that device emits. Lines wider than the pane scroll sideways rather
+    than being cut off, because the end of a syslog line is usually the half
+    that matters.</li>
+  <li><strong>grid</strong> - the same messages decoded into columns: arrival,
+    stated, host, facility, severity, app, message.</li>
+</ul>
+<p><strong>follow</strong> sticks the pane to the newest messages. It lets go the
+moment you scroll away and re-engages when you come back, so reading something
+never yanks you back to the bottom.</p>
+<p>Row colour tracks severity, but the severity word is always in the row too:
+colour is never the only thing telling you how bad a message is.</p>
+
+<h3 id="detail-pane">Detail</h3>
+<p>Click any message. The Detail tab decodes it completely: the PRI with its
+arithmetic written out, both timestamps and the difference between them, the
+message body, the exact wire line, and the facts about the device that sent it,
+including which transport it uses and where it forwards.</p>
+<p>The Console and Context tabs are milestones 4 and 3. They say so.</p>
+
+<h2 id="reading-a-message">Reading a message</h2>
+
+<h3 id="pri">PRI, facility and severity</h3>
+<p>Every syslog message opens with a number in angle brackets. That is the
+<strong>PRI</strong>, and it packs two things into one integer:</p>
+<pre>PRI = facility * 8 + severity</pre>
+<p>So <code>&lt;34&gt;</code> is facility 4 (<code>auth</code>) and severity 2
+(<code>crit</code>), because 4 * 8 + 2 = 34. The Detail pane does this for you,
+but do a few by hand at Single tier: it is the one piece of syslog arithmetic
+worth having in your head.</p>
+<p><strong>Facility</strong> says roughly which subsystem produced the message.
+0 to 15 are assigned (<code>kern</code>, <code>user</code>, <code>mail</code>,
+<code>daemon</code>, <code>auth</code>, <code>syslog</code>, <code>lpr</code>,
+<code>news</code>, <code>uucp</code>, <code>cron</code>, <code>authpriv</code>,
+<code>ftp</code>, <code>ntp</code>, <code>audit</code>, <code>alert</code>,
+<code>clock</code>) and 16 to 23 are <code>local0</code> through
+<code>local7</code>, which vendors use for whatever they like. Cisco gear
+usually lands on <code>local7</code>.</p>
+
+<h3 id="severity-backwards">Severity runs backwards</h3>
+<blockquote>emerg is 0 and debug is 7, so a LOWER number is MORE severe. This
+catches everyone once.</blockquote>
+<table>
+  <tr><th>Number</th><th>Name</th><th>Means</th></tr>
+  <tr><td>0</td><td><code>emerg</code></td><td>The system is unusable</td></tr>
+  <tr><td>1</td><td><code>alert</code></td><td>Act immediately</td></tr>
+  <tr><td>2</td><td><code>crit</code></td><td>Critical condition</td></tr>
+  <tr><td>3</td><td><code>err</code></td><td>Error</td></tr>
+  <tr><td>4</td><td><code>warning</code></td><td>Warning</td></tr>
+  <tr><td>5</td><td><code>notice</code></td><td>Normal but significant</td></tr>
+  <tr><td>6</td><td><code>info</code></td><td>Informational</td></tr>
+  <tr><td>7</td><td><code>debug</code></td><td>Debug-level</td></tr>
+</table>
+<p>The query language hides the inversion so you never have to think about it:
+<code>severity&lt;=err</code> returns <code>err</code> and everything
+<em>worse</em>, which reads the way you would say it out loud. There is
+deliberately no way to compare on the raw number, because a query that read
+backwards would undo the point.</p>
+
+<h3 id="the-formats">The three formats</h3>
+<p>Different devices put different bytes on the wire. All three appear in the
+same collector, which is exactly what a real one looks like.</p>
+<p><strong>RFC 3164</strong>, the BSD legacy format, still emitted by most
+network gear:</p>
+<pre>&lt;34&gt;Oct 11 22:14:15 sw-core-01 %LINK-3-UPDOWN: Interface GigabitEthernet0/1, changed state to down</pre>
+<p>Notice what is <em>missing</em>, because every absence is a trap later: no
+year, no timezone, and no sub-second precision. The day of month is space
+padded, so the first of a month reads <code>Oct  1</code> with two spaces.</p>
+<p><strong>RFC 5424</strong>, the modern format:</p>
+<pre>&lt;165&gt;1 2026-08-15T14:02:11.003-04:00 web03.example.org nginx 1420 - [origin ip="10.14.3.21"] upstream timed out</pre>
+<p>Version digit, a full timestamp with an explicit offset and milliseconds,
+hostname, app-name, process id, message id, and structured data. A
+<code>-</code> is the nil value where a field is absent.</p>
+<p><strong>Cisco IOS</strong>, which is RFC 3164 with house conventions inside
+the message:</p>
+<pre>000247: *Aug 15 14:02:11.123: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to down</pre>
+<p>Two details earn their keep. The leading <strong>sequence number</strong>
+comes from <code>service sequence-numbers</code> and is what makes lost
+messages provable. The <strong>asterisk</strong> before the month means the
+clock is <em>not</em> NTP-synchronized, so a device wearing one is telling you
+its timestamps are suspect before you have read a word of the message.</p>
+<p>At Single tier every device emits RFC 3164 and a toolbar toggle re-renders
+the same messages as RFC 5424, so you can see one line in both shapes side by
+side.</p>
+
+<h2 id="the-query-language">The query language</h2>
+<p>Deliberately vendor-neutral and pipe-shaped, so the habit transfers to SPL,
+KQL, Elastic or <code>journalctl</code> without teaching syntax that will date.
+Press <strong>help</strong> above the query bar for the same reference in the
+app, with runnable examples.</p>
+
+<h3 id="bare-text">Bare text greps</h3>
+<p>A query with no operators is a case-insensitive search across the host, the
+app, the severity, the facility and the message body. That is the floor and it
+is what to reach for first.</p>
+<pre>timeout</pre>
+<p>It searches the decoded fields rather than the raw framing, which is what you
+want: searching the framing would make <code>Oct</code> match every line in the
+environment.</p>
+
+<h3 id="fields">Fields and operators</h3>
+<p>Fields are <code>host</code>, <code>app</code>, <code>severity</code>,
+<code>facility</code>, <code>src</code>, <code>seq</code>, <code>fmt</code>,
+<code>msg</code>, <code>role</code>, <code>site</code>. Most have aliases, so
+<code>hostname</code>, <code>device</code>, <code>sev</code>, <code>ip</code>
+and friends all work.</p>
+<table>
+  <tr><th>Operator</th><th>Means</th></tr>
+  <tr><td><code>=</code></td><td>exactly</td></tr>
+  <tr><td><code>!=</code></td><td>not exactly</td></tr>
+  <tr><td><code>~</code></td><td>contains</td></tr>
+  <tr><td><code>!~</code></td><td>does not contain</td></tr>
+  <tr><td><code>&lt; &lt;= &gt; &gt;=</code></td><td>ordering, on <code>severity</code> and <code>seq</code> only</td></tr>
+</table>
+<pre>host=web03 severity&lt;=err facility=daemon app=sshd
+host in (web01, web02, web03)
+host~sw-core</pre>
+
+<h3 id="regex-and-cidr">Regex and addresses</h3>
+<p>A pattern between slashes is a real regular expression. Case sensitivity is
+explicit: add <code>i</code> to ignore case. There is no hidden default, because
+not being able to see why two searches differ teaches nothing.</p>
+<pre>/BGP-5-ADJCHANGE/
+/gi0\/(1|2) changed state/i
+host ~ /^sw-(core|dist)/</pre>
+<p>Source addresses accept a plain address or a prefix. A prefix is a first-class
+match, not a text comparison, which is worth saying out loud: a subnet is a
+contiguous range of integers, and that is exactly how it is looked up.</p>
+<pre>src=10.14.3.21
+src=10.14.3.0/24</pre>
+
+<h3 id="logic">Logic</h3>
+<p>Bare terms <strong>AND</strong> together. <code>or</code>, <code>not</code>
+and brackets are explicit.</p>
+<pre>severity&lt;=err not app=cron
+(host=web01 or host=web02) severity&lt;=warning</pre>
+<p>The most common mistake in the whole language is forgetting the first rule:
+<code>host=web01 host=web02</code> asks for one message that came from two
+machines, and gets nothing. Firehose notices that specific case and says so.</p>
+
+<h3 id="time">Time windows</h3>
+<pre>last 30m
+since 14:00
+between 13:45 14:15</pre>
+<p>Times are wall clock at the environment's primary site, which is the timezone
+named in the toolbar readout. Durations take <code>s</code>, <code>m</code>,
+<code>h</code> or <code>d</code>.</p>
+
+<h3 id="two-clocks">The two clocks</h3>
+<p>Every message has a <strong>stated</strong> time, which is what the device
+put in the message, and an <strong>arrival</strong> time, which is when the
+collector wrote it down. Queries use stated time by default, because that is
+what an operator means by "when did it happen".</p>
+<pre>severity&lt;=err by arrival</pre>
+<p>Run a query both ways. If the order changes, some device's clock disagrees
+with the collector's, and you have found something before you have read a
+single message.</p>
+
+<h3 id="stages">Pipe stages</h3>
+<p>Everything after a <code>|</code> transforms the result rather than filtering
+it further.</p>
+<table>
+  <tr><th>Stage</th><th>Does</th></tr>
+  <tr><td><code>count by &lt;field&gt;</code></td><td>How many of each. The workhorse.</td></tr>
+  <tr><td><code>unique &lt;field&gt;</code></td><td>The distinct values</td></tr>
+  <tr><td><code>sort asc | desc</code></td><td>On the last column</td></tr>
+  <tr><td><code>head N</code> / <code>tail N</code></td><td>Bound the output</td></tr>
+  <tr><td><code>context N</code></td><td>N lines either side of each match, in stream order. Like <code>grep -C</code>.</td></tr>
+  <tr><td><code>rate 1m</code></td><td>Messages per bucket. Finds a storm, and finds a stall.</td></tr>
+  <tr><td><code>first by &lt;field&gt;</code></td><td>Earliest match per group. This is "when did this start".</td></tr>
+  <tr><td><code>last by &lt;field&gt;</code></td><td>Latest match per group</td></tr>
+  <tr><td><code>join on &lt;f&gt; (query)</code></td><td>Keep rows whose field also appears in a second search</td></tr>
+  <tr><td><code>gap</code></td><td>Sequence numbers the collector never received</td></tr>
+  <tr><td><code>silence 10m</code></td><td>Devices that have sent nothing</td></tr>
+</table>
+<pre>severity&lt;=err | count by host | sort desc
+facility=daemon | rate 1m
+app=sshd | first by host
+severity=info | join on host (severity&lt;=err)</pre>
+
+<h3 id="gap-and-silence">gap and silence</h3>
+<p>These two are what a general-purpose search box cannot do, and they are the
+reason the tool exists.</p>
+<p><strong><code>gap</code></strong> walks the sequence numbers of every matched
+host and reports the holes. A device running <code>service sequence-numbers</code>
+numbers every message it sends, so a jump from 4471 to 4512 is proof that forty
+messages left the device and never arrived. Two things to know:</p>
+<ul>
+  <li>It examines <em>every</em> sequenced message from a matched host inside
+    the time window, not only the ones that survived your other filters. A gap
+    is defined by what is missing, so filtering the ladder first would
+    manufacture holes the network never made.</li>
+  <li>Only devices with sequence numbers turned on can appear. The result says
+    how many matched hosts could not be checked, because "nothing was lost" and
+    "nothing could have been proved lost" are different claims.</li>
+</ul>
+<p><strong><code>silence</code></strong> reads the <em>inventory</em>, not the
+stream. Every other question in this language is about messages that exist; a
+dead device has none, so it cannot be searched for. <code>silence 30m</code>
+lists every device the collector has not heard from in thirty minutes, with its
+lifecycle status alongside.</p>
+<p>That status column matters. Some quiet devices are quiet for perfectly good
+reasons: a decommissioned box, a lab machine. <code>silence</code> will always
+return more than one row, and working out which quiet device is the one that
+matters is the exercise rather than an accident.</p>
+
+<h3 id="when-a-query-fails">When a query fails</h3>
+<p>Nothing in the query bar ever just fails. A syntax error points at the exact
+token with a caret, says what is wrong, and where a correction exists offers it
+as a button you can click to apply.</p>
+<p>A query that parses but matches nothing gets a diagnosis instead: either the
+one term that matched nothing in your window (with how many it matched across
+the whole environment, so you know whether to widen the window or drop the
+term), or the <em>pair</em> of terms that each match on their own but never
+together.</p>
+
+<h2 id="the-traps">The traps</h2>
+<p>None of these is a fault. They are the ordinary friction of centralized
+logging, and every one is something you can settle with evidence rather than
+guess at. Learning to recognise them is most of the skill.</p>
+
+<h3 id="trap-udp">UDP loss</h3>
+<p>Most syslog rides UDP port 514, which is fire and forget: no acknowledgement,
+no retransmission, no notification that anything went missing. <strong>What you
+see:</strong> a hole in a device's sequence numbers. <strong>How you settle
+it:</strong> <code>gap</code> proves the hole exists, and the lines are sitting
+intact in <code>/var/log</code> on the device.</p>
+
+<h3 id="trap-skew">Clock skew</h3>
+<p>A device whose NTP client has been failing drifts. <strong>What you
+see:</strong> an effect timestamped before its cause, which is impossible.
+<strong>How you settle it:</strong> the arrival times are correctly ordered even
+when the stated times are not, so <code>by arrival</code> puts the sequence back
+in the right order. A Cisco device with an asterisk before the month is telling
+you outright that its clock is unsynchronized.</p>
+
+<h3 id="trap-timezone">Timezone</h3>
+<p>RFC 3164 carries no offset at all. <strong>What you see:</strong> a device
+that appears consistently an hour or three off. <strong>How you settle
+it:</strong> it is not skew, it is geography. The inventory records each site's
+timezone, and a device an hour west looks exactly like a clock an hour slow if
+you only read the message.</p>
+
+<h3 id="trap-relay">Relay rewrite</h3>
+<p>A relay that forwards without preserving the original hostname makes every
+message it handles appear to originate at the relay. <strong>What you
+see:</strong> fifty devices all logging as <code>relay-01</code>.
+<strong>How you settle it:</strong> the source address is still the real
+originator's, and the device's own configuration names its true destination.</p>
+
+<h3 id="trap-ratelimit">Rate-limit suppression</h3>
+<p>Both <code>rsyslog</code> and <code>journald</code> will eat a burst rather
+than let one chatty process flood the log. <strong>What you see:</strong> a line
+saying a number of messages were suppressed, or that the last message repeated
+N times, where the messages themselves should be. <strong>How you settle
+it:</strong> the count tells you how many you are missing, and the local log has
+all of them.</p>
+
+<h3 id="trap-severity">Severity misuse</h3>
+<p>Nothing forces a vendor to pick the right severity, and plenty log routine
+chatter at <code>err</code>. <strong>What you see:</strong> a device drowning
+the top of your severity-sorted list with things that do not matter.
+<strong>How you settle it:</strong> filtering by severity alone is not a
+strategy. Correlate instead, and note that the fault you are hunting may well be
+sitting at <code>notice</code>.</p>
+
+<h3 id="trap-silence">Silence</h3>
+<p>The hardest and most valuable signal here. A dead device sends nothing, so it
+appears in no search, matches no filter, and shows up in no count.
+<strong>How you settle it:</strong> <code>silence</code>, and then discriminate
+between the device that is quiet because it is broken and the device that is
+quiet because somebody decommissioned it last week.</p>
+
+<h2 id="how-to-work-a-problem">How to work a problem</h2>
+<ol>
+  <li><strong>Look at the shape before the content.</strong>
+    <code>| count by host | sort desc</code> and <code>| rate 1m</code> tell you
+    where the noise is and when it started, in two queries and no reading.</li>
+  <li><strong>Check for what is not there.</strong> Run <code>| silence 30m</code>
+    and <code>| gap</code> early. Both are cheap and both find things no amount
+    of searching will.</li>
+  <li><strong>Narrow by severity, but do not trust it.</strong>
+    <code>severity&lt;=err last 30m</code> is a good opening move and a bad
+    conclusion.</li>
+  <li><strong>Find the beginning.</strong> Once you have a candidate,
+    <code>first by host</code> tells you when each device started complaining.
+    The order in which devices started is usually the answer.</li>
+  <li><strong>Correlate across devices.</strong> One machine's log cannot tell
+    you what happened to the system. If your evidence is all from one host, you
+    have not finished.</li>
+  <li><strong>Check the clocks before you trust the order.</strong> Re-run your
+    key query with <code>by arrival</code>. If the story changes, believe the
+    arrival times.</li>
+</ol>
+
+<h2 id="not-yet-built">Not yet built</h2>
+<p>Firehose is being built in milestones and this guide describes the first.
+Sections above are accurate about what ships today. Still to come:</p>
+<ul>
+  <li><strong>The console</strong>, which opens a shell on any device so you can
+    read the local log beside the collector's copy. This is the half of the
+    lesson about what each side keeps that the other lost.</li>
+  <li><strong>Faults and red herrings</strong>, and the transport pass that
+    makes the traps above genuinely happen rather than merely being described
+    here.</li>
+  <li><strong>The context pane</strong>: the change calendar, maintenance
+    windows, on-call roster and prior tickets that make a red herring
+    disprovable rather than a matter of opinion.</li>
+  <li><strong>Assignment mode</strong>: the finding form and the four-value
+    scoreboard.</li>
+</ul>
+
+</main>
+<footer class="page-footer">
+  <p><a href="index.html">Docs index</a> | <a href="faculty.html">Faculty Guide</a> | <a href="../index.html">Open Firehose</a></p>
+  <p>Ohio University | Scripps College of Communications | J. Warren McClure School of Emerging Communication Technologies</p>
+</footer>
+</body>
+</html>

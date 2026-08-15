@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maintainer Guide</title>
+<link rel="stylesheet" href="../../docs.css">
+<link rel="icon" href="../images/ducky-small-canvas-clear-firehose.png">
+</head>
+<body>
+<header class="page-header">
+  <a class="back-link" href="index.html">&larr; Docs index</a>
+  <h1>Maintainer Guide</h1>
+  <p class="subtitle">The pass discipline, the truth-versus-projection split, the row remap, the solvability invariants, the harnesses, and the traps that have already bitten.</p>
+</header>
+<nav class="toc" aria-label="Table of contents">
+  <details open>
+    <summary>On this page</summary>
+    <ul>
+      <li><a href="#read-first">Read first</a></li>
+      <li><a href="#truth-and-projection">Truth and projection</a></li>
+      <li class="toc-sub"><a href="#two-clocks">Why there are two clock columns</a></li>
+      <li class="toc-sub"><a href="#where-a-difference-lives">Where a difference lives</a></li>
+      <li class="toc-sub"><a href="#never-destroy">The invariant transport may not break</a></li>
+      <li><a href="#pass-discipline">The pass discipline</a></li>
+      <li class="toc-sub"><a href="#the-streams">The streams</a></li>
+      <li class="toc-sub"><a href="#the-rules">The rules</a></li>
+      <li class="toc-sub"><a href="#the-fingerprint">The fingerprint tripwire</a></li>
+      <li><a href="#the-row-remap">The row remap</a></li>
+      <li><a href="#the-store">The column store</a></li>
+      <li class="toc-sub"><a href="#interning">Interning</a></li>
+      <li class="toc-sub"><a href="#the-index">The index</a></li>
+      <li><a href="#the-query-engine">The query engine</a></li>
+      <li class="toc-sub"><a href="#the-planner">The planner</a></li>
+      <li class="toc-sub"><a href="#display-cap">The display cap is not an analysis cap</a></li>
+      <li class="toc-sub"><a href="#errors-are-the-feature">Errors are the feature</a></li>
+      <li><a href="#share-codes">Share codes</a></li>
+      <li class="toc-divider"><a href="#solvability">The solvability invariants</a></li>
+      <li><a href="#verification">Verification</a></li>
+      <li class="toc-sub"><a href="#jsrun">jsrun.py and the two guards</a></li>
+      <li class="toc-sub"><a href="#shot">shot.py</a></li>
+      <li class="toc-sub"><a href="#scan">scan.py</a></li>
+      <li><a href="#traps-that-have-bitten">Traps that have already bitten</a></li>
+      <li><a href="#house-rules">House rules that are easy to break</a></li>
+    </ul>
+  </details>
+</nav>
+<main class="doc-body">
+
+<h2 id="read-first">Read first</h2>
+<p><a href="../CLAUDE.md">CLAUDE.md</a> is the design document and the binding
+one: every rule there is written with the date it was set, the reason, and how
+to apply it in a situation the rule did not anticipate. <a href="../README.md">README.md</a>
+is the technical reference, one row per file. <a href="../TODO.md">TODO.md</a>
+carries the permanent record of why the code looks the way it does, in the Notes
+cell of each Done row.</p>
+<p>This page is the narrative version: the handful of ideas that make the rest
+of the codebase legible, and the mistakes already paid for.</p>
+
+<h2 id="truth-and-projection">Truth and projection</h2>
+<p>This is the load-bearing architectural decision and everything else follows
+from it.</p>
+<p>Every device has a complete, correct local log. That is <strong>the
+truth</strong>, generated once by the baseline, fault and herring passes, and
+never edited afterwards. What the collector holds is a <strong>projection</strong>
+of that truth through <code>src/transport.js</code>, which models what really
+happens between an originator and a collector: UDP loss, relay rewriting, clock
+skew, rate-limit suppression, format downgrade, reordering.</p>
+<p>The shell reads truth. The collector pane reads the projection.
+<strong>They are never the same array</strong>, and the moment they become the
+same array the tool stops teaching its lesson.</p>
+<p>Three things this buys, and they are the reason to keep paying for it:</p>
+<ul>
+  <li>Every discrepancy a student finds is the consequence of a modelled
+    mechanism rather than a scripted surprise.</li>
+  <li>Transport realism can be turned up or down without regenerating the
+    world, because it only changes the projection. That is what makes the dial
+    safe to move mid-assignment.</li>
+  <li>A student can be shown <em>why</em> a line is missing, which is the actual
+    workflow and is otherwise unteachable.</li>
+</ul>
+
+<h3 id="two-clocks">Why there are two clock columns</h3>
+<p><code>tStated</code> is what the originator put in the message.
+<code>tArrive</code> is when the collector wrote it down. Both are real columns,
+because both are queried and sorted like any other field.</p>
+<p>The closest sibling does this differently and it is worth knowing why we do
+not. Nightshift applies clock skew inside its <code>emit</code>, in one line, so
+every generator is covered without any of them knowing skew exists. Firehose
+must not: the difference between the two times <em>is</em> the projection's
+output, so pushing skew down into <code>emit</code> would make the truth already
+wrong and leave nothing for the console to disagree with.</p>
+<p><code>model.fingerprint</code> deliberately <strong>excludes</strong>
+<code>tArrive</code>. Turning transport realism up must leave the truth
+byte-identical, and folding the arrival clock into the hash would make the
+tripwire fire on exactly the change it exists to permit.</p>
+
+<h3 id="where-a-difference-lives">Where a difference lives</h3>
+<p>The truth columns are immutable once generation finishes. Anything the
+projection changes about a line is recorded as an <strong>override on the
+projection</strong> rather than written back over the column: a relay rewrite
+changes the hostname the collector saw, not the hostname the device sent, and
+the console has to be able to show both.</p>
+<p><code>w.collector</code> carries <code>rows</code>, plus <code>dropped</code>,
+<code>rewritten</code>, <code>skewed</code>, <code>suppressed</code> and
+<code>reordered</code>. Every one of those lists is empty in milestone 1 and
+none of them is optional later.</p>
+
+<h3 id="never-destroy">The invariant transport may not break</h3>
+<blockquote>The transport pass may never destroy the only copy of a load-bearing
+line.</blockquote>
+<p>It may drop a line from the collector when the originating host is reachable
+from the console. The host-side pass may rotate a line away locally when the
+collector received it. <strong>Never both.</strong></p>
+<p>When in doubt the transport pass keeps the line. A world that is slightly too
+easy still teaches; a world that is unsolvable teaches only that the tool is
+broken.</p>
+
+<h2 id="pass-discipline">The pass discipline</h2>
+<p>The single most important rule in the generator, and the one whose violation
+is hardest to diagnose after the fact.</p>
+<blockquote>A pass may consume only its own RNG stream, and its consumption must
+never depend on a later pass's output.</blockquote>
+<p>Break it and adding one fault type in a later milestone reshuffles every
+world at every seed. That surfaces months later as a student whose assigned code
+no longer matches the answer key.</p>
+
+<h3 id="the-streams">The streams</h3>
+<p>FNV-1a 32 of the code body into mulberry32, with derived streams spun off by
+XOR so no pass can perturb another's draw order.</p>
+<table>
+  <tr><th>Stream</th><th>Constant</th><th>Draws</th></tr>
+  <tr><td>main</td><td>none</td><td>Org shape</td></tr>
+  <tr><td>identity</td><td><code>0x5BD1E995</code></td><td>Addresses, hostnames, roles, versions, forwarding</td></tr>
+  <tr><td>name</td><td><code>0x27D4EB2F</code></td><td>Org, site and department names</td></tr>
+  <tr><td>baseline</td><td><code>0x85EBCA6B</code></td><td>Normal chatter</td></tr>
+  <tr><td>fault</td><td><code>0x9E3779B9</code></td><td>Which faults, which devices, stage timing</td></tr>
+  <tr><td>herring</td><td><code>0xC2B2AE35</code></td><td>Which herrings, where, when</td></tr>
+  <tr><td>transport</td><td><code>0x7FEB352D</code></td><td>Loss, skew, suppression, rewriting. Runs last.</td></tr>
+</table>
+<p><code>0x7FEB352D</code> appears twice on purpose: as the transport stream
+constant and as an avalanche constant inside <code>rng.mix</code>. They are
+unrelated uses of the same well-known value. Do not "fix" either one.</p>
+
+<h3 id="the-rules">The rules</h3>
+<ul>
+  <li><code>inventory.js</code> draws from the tier alone. The tier is fixed
+    before generation and mixed into the seed, so that is legal.</li>
+  <li><code>baseline.js</code> never asks whether a fault exists. It cannot;
+    faults do not exist when it runs.</li>
+  <li><code>faults.js</code> <strong>selects, it does not mutate</strong>. Where
+    a fault needs the baseline to look a certain way, it scans the inventory in
+    a deterministic order for a device that already has that shape. It never
+    edits a baseline row.</li>
+  <li><code>herrings.js</code> may not reference faults. A herring that collides
+    with one is re-rolled from its own stream.</li>
+  <li><strong>No reject loop.</strong> Draw from a pool one smaller and step
+    over the already-chosen entry, so consumption is a fixed number of draws
+    rather than a function of the pass's own luck. This is the rule broken in
+    the least visible way possible.</li>
+  <li><strong>Filler before claims.</strong> Any register that mixes generated
+    filler with records a fault asked for draws all its filler first, so filler
+    draw count never depends on how many claims arrived.</li>
+</ul>
+
+<h3 id="the-fingerprint">The fingerprint tripwire</h3>
+<p><code>model.fingerprint(w, ownerIs)</code> is FNV-1a over the columns,
+optionally filtered to rows one pass owns. Building two codes that share a seed
+body and comparing <code>fingerprint(w, 0)</code> proves the baseline is
+byte-identical, which is how the discipline is <em>verified</em> rather than
+assumed.</p>
+<p>Rows are physically time-sorted before the hash runs, so a prefix compare
+would not be valid. Filtering by owner is what makes it so.</p>
+
+<h2 id="the-row-remap">The row remap</h2>
+<p>The most expensive lesson inherited from the sibling tools, and it is
+recorded here because it is invisible once sprung.</p>
+<p>Generation passes tag rows as they emit them, so their indices are in
+<strong>emission order</strong>. <code>eventIndex.build</code> then physically
+sorts every column into time order, which invalidates every one of those
+indices. The failure is silent: the indices stay in range and simply address
+somebody else's event.</p>
+<p>Nightshift measured the cost of not doing this. On one of its worlds,
+<strong>0 of 107</strong> recorded indices still pointed at their own event, and
+one of its four scoreboard values was structurally unsatisfiable for an entire
+milestone as a result.</p>
+<p><code>world.remapRows</code> walks every recorded list through the
+permutation, immediately after the index and before anything reads.
+<code>w.rowMap</code> is the <em>inverse</em> permutation:
+<code>rowMap[preSort] = postSort</code>.</p>
+<blockquote>Anything new that records a row index during generation is added to
+<code>remapRows</code> in the same commit.</blockquote>
+<p>That includes the transport projection's own row list, which is recorded
+pre-sort because transport runs before the index.</p>
+
+<h2 id="the-store">The column store</h2>
+<p>Struct of arrays, one typed array per column, not an array of objects. At
+700,000 events the columns cost roughly 25 MB against well over 100 MB for
+objects, but the byte count is the smaller half of the argument. The real reason
+is scan cost: <code>count by host</code> over a contiguous <code>Int32Array</code>
+is a couple of milliseconds, while the same over an object array is 700,000
+pointer chases across a cache-hostile heap.</p>
+<p>At this size performance is a <strong>correctness property</strong>, because
+a pane that cannot paint is a pane a student cannot read.</p>
+
+<h3 id="interning">Interning</h3>
+<p>Seven dictionaries: host, app, msg, user, site, role, vendor.
+<strong>Id 0 is the empty sentinel in every one</strong>, so <code>app === 0</code>
+reads as "no app" without a branch anywhere downstream.</p>
+<p>The message dictionary is what makes Firehose tier affordable. A message is an
+interned <em>template</em> plus up to two integer parameters, so a link-flap
+storm is one dictionary entry and 4,000 pairs of ints rather than 4,000 strings.
+Measured at 578,934 events across 3,912 devices, the template dictionary holds
+51 entries.</p>
+<p><code>model.emit</code> is the only append path and accepts pre-resolved
+<code>*Id</code> forms. That escape hatch is the only reason interning never
+shows up in the profile: <code>baseline.js</code> hoists every intern out of its
+emit loop.</p>
+<p>It is also the architectural half of the no-offensive-content rule. Message
+parameters are <em>integers</em>, so there is no field a command line could
+occupy and the renderer cannot print a payload because the data does not exist
+to print.</p>
+
+<h3 id="the-index">The index</h3>
+<p><code>eventIndex.build</code> trims to length, sorts, permutes every column,
+records the inverse permutation, derives the facility and severity columns from
+the permuted PRI, builds the arrival ordering as a second permutation rather than
+a second copy of every column, and builds CSR inverted indexes by count,
+prefix-sum, scatter.</p>
+<p>Two properties fall out of the build order and both are load-bearing:</p>
+<ul>
+  <li><code>docs</code> is filled by walking the <em>already time-sorted</em>
+    rows, so <strong>every postings list is itself time-sorted</strong>. A time
+    window inside a field filter is therefore two binary searches yielding
+    another contiguous slice, with zero allocation.</li>
+  <li>For <code>src</code> the keys are a sorted <code>Uint32Array</code>, so
+    <strong>a CIDR is a contiguous key range</strong>. Two binary searches and a
+    union, not a scan. That a subnet is a range of integers is worth saying out
+    loud in class.</li>
+</ul>
+<p>The sort comparator is a <strong>total order</strong>,
+<code>(t[a]-t[b]) || (a-b)</code>. Ties are the normal case rather than an edge
+case, because a busy device emits several lines in the same millisecond. Without
+the tie-break, determinism would depend on the engine's sort stability, which is
+a Firefox-only divergence.</p>
+
+<h2 id="the-query-engine">The query engine</h2>
+<p>Two constraints from the header of <code>src/query.js</code> govern every
+change to it.</p>
+<blockquote><strong>Teachable in ten minutes is a hard constraint, not an
+aspiration.</strong> Anything that will not fit on the help card does not
+ship.</blockquote>
+<blockquote><strong>Errors are the feature.</strong> Bounce a class off syntax
+errors and they stop using the query bar, which collapses the whole exercise
+into guessing.</blockquote>
+
+<h3 id="the-planner">The planner</h3>
+<p>Cost-based, on a free statistic: a postings count is one subtraction, so
+every candidate driver can be priced before one is chosen. The cheapest drives;
+a second index intersects if it is not far larger; everything else is checked
+row by row.</p>
+<p><code>or</code> and <code>not</code> subtrees are never decomposed and go
+straight to residual. That is a deliberate simplification and
+<code>explain</code> is honest about it, which is the important half: a student
+running <code>explain</code> should learn what actually happened, including that
+the planner gave up.</p>
+
+<h3 id="display-cap">The display cap is not an analysis cap</h3>
+<p><code>LIMIT_ROWS</code> bounds what the pane renders. Every aggregating stage
+runs over the <strong>full</strong> matched set, and the cap is lifted the moment
+a <code>|</code> appears.</p>
+<p>This is the easiest correctness bug in the tool to introduce and the hardest
+to notice. A <code>gap</code> that examined the first 5,000 of 700,000 rows would
+report no loss on a world built to have loss, and nothing in the interface would
+say so. Any new stage is aggregate until proven otherwise.</p>
+
+<h3 id="errors-are-the-feature">Errors are the feature</h3>
+<p>Nothing throws. Every failure returns a position, a length, a message, a hint,
+and where a correction exists a <code>fix</code> string rendered as a clickable
+button. The parser carries a <strong>no-spin guard</strong> at every term loop,
+because a parser that can stand still on an unexpected token hangs the page,
+which is a far worse failure than a bad error message.</p>
+<p>Three diagnostics earn their place: the near-match on an unknown field, the
+"that is a stage, not a filter" guard, and the zero-result diagnosis, which
+re-runs each conjunct alone to name either the term that matched nothing or the
+<em>pair</em> that can never both be true.</p>
+
+<h2 id="share-codes">Share codes</h2>
+<p>Two mode characters pack six settings into an index of 0 to 539, leaving 756
+reserved values in the same two base36 characters.</p>
+<ul>
+  <li><code>seedFromCode</code> strips the mode characters and seeds only from
+    the seven seed characters.</li>
+  <li>Scale, family and fault count <strong>are</strong> mixed into the seed
+    before generation, because all three change world shape. Since all three
+    ride in the mode characters and are applied before generation, a code fully
+    pins its world and Hostbound's "same code, different level, different world"
+    caveat never arises.</li>
+  <li>An out-of-range mode index is <strong>rejected, never clamped</strong>. A
+    code minted by a future version that added a tier must fail loudly rather
+    than quietly play at the wrong one: a code that misdescribes its own world
+    is worse than no code at all.</li>
+  <li><code>resolveLoadCode</code> is the only entry point, and the assignment
+    pattern is deliberately excluded from the playable pattern so an assignment
+    code can never reach the generator.</li>
+</ul>
+
+<h2 id="solvability">The solvability invariants</h2>
+<p>Asserted by a sweep over 300 seeds by 5 tiers by 3 fault families before any
+release, driving the real JavaScript through <code>page.evaluate</code>.
+<strong>Never port the generator to Python to test it</strong>: a second
+implementation drifts.</p>
+<ol>
+  <li><strong>Clean baseline.</strong> With the fault pass disabled, no
+    environment presents a fault.</li>
+  <li><strong>Root cause reachable.</strong> Identifiable from the collector
+    alone, or the collector plus at most three console visits.</li>
+  <li><strong>Correlation required.</strong> At Campus and above, no fault is
+    solvable from a single device's log.</li>
+  <li><strong>Herring disprovability.</strong> Every herring has a specific
+    record that settles it, and that record is present in the generated world.</li>
+  <li><strong>Transport never destroys.</strong> No load-bearing line is absent
+    from both the collector and the reachable local log.</li>
+  <li><strong>No orphan evidence.</strong> No required evidence sits only in a
+    file, device type or command the tier does not include.</li>
+  <li><strong>Silence is not a giveaway.</strong> The world contains at least
+    one benign quiet device, so <code>silence</code> returns more than one row.</li>
+</ol>
+<p>Invariants 3 and 5 do the heavy lifting, and 3 is the one a new fault type is
+most likely to violate quietly.</p>
+<p>Invariant 7 already ships and is worth knowing about now: one device per
+environment above Single is forced to <code>decommissioned</code>, drawn
+unconditionally so the pass consumes a fixed number of draws either way. The
+random lifecycle draw alone was about one in forty, so at Small tier most seeds
+produced none and <code>silence</code> would have pointed straight at the
+answer.</p>
+
+<h2 id="verification">Verification</h2>
+<p>Quality gates are scripts, run by hand. Everything lives in
+<code>w:\tools\fhdev</code>, never in the application directory, because the
+application directory is a public docroot.</p>
+
+<h3 id="jsrun">jsrun.py and the two guards</h3>
+<pre>python jsrun.py t_format.js
+python jsrun.py t_query.js
+python jsrun.py t_world.js</pre>
+<p><code>jsrun.py</code> loads the <strong>shipped</strong> <code>src/*.js</code>
+into a blank headless page and evaluates a harness against them, so every test
+drives production code rather than a copy of it. A harness returns
+<code>{fails: [...]}</code> and sets the process exit code.</p>
+<p>That works because <code>app.js</code> carries <strong>two</strong> guards.
+The last line is the house boot guard, <code>if (!window.__skipAppInit)</code>,
+which the standard requires and <code>scan.py</code> checks. Then
+<code>boot()</code> opens with a DOM guard that returns when the application
+shell is absent, so the modules load cleanly with no page at all. Neither
+DigSite nor Nightshift ships the first and both rely on the second; Firehose
+carries both because they do different jobs, and the second is the single most
+valuable structural affordance in the family.</p>
+
+<h3 id="shot">shot.py</h3>
+<pre>python shot.py FH1-3400000AA query:"severity&lt;=err | count by host" grid</pre>
+<p>Loads <code>index.html</code> over <code>file://</code>, runs a scripted
+interaction from a small step language, writes <code>fhshot.png</code>, and
+prints a world summary plus every console message.</p>
+<blockquote>Then read the PNG. Do not ask for a screenshot of something that can
+be rendered.</blockquote>
+<p>That rule is not ceremony. Two layout bugs in milestone 1 were invisible in
+the source and obvious in the picture.</p>
+
+<h3 id="scan">scan.py</h3>
+<pre>python scan.py firehose</pre>
+<p>Run from <code>w:\tools</code>. Asserts no em dash or en dash anywhere, no
+external resource, balanced delimiters in every JavaScript file,
+<code>index.html</code> well formed with every reference resolving, every
+<code>src/*.js</code> actually loaded, the boot guard present, and load order
+against <code>scan-deps.json</code>.</p>
+<p>Firehose is the first application in <code>w:\tools</code> to ship a
+<code>scan-deps.json</code>; every other scan in the family prints
+<em>load order not asserted</em>.</p>
+
+<h2 id="traps-that-have-bitten">Traps that have already bitten</h2>
+<p>Recorded so nobody pays for them twice. Each has a full account in the Notes
+cell of its <a href="../TODO.md">TODO.md</a> row.</p>
+<p><strong>The baseline scheduler must scale, not accumulate.</strong> The
+obvious version accumulates gap draws into a running clock and emits until it
+passes the window end. That is a random walk, so a device exhausts its budget
+somewhere either side of the end and on average well before it. Measured on a
+Campus world, <strong>all 92 devices had gone quiet by 13:20 against a 16:00
+window</strong>, so <code>silence 30m</code> returned the entire estate and a
+dead device was indistinguishable from a healthy one. The most important verb in
+the tool was measuring the generator rather than the world. Drawing the whole
+schedule and scaling it onto the window fixes it exactly, and
+<code>t_world.js</code> now asserts the median in-service device is quiet for no
+more than fifteen minutes at the close of the window. Treat a failure there as a
+generator bug, not a threshold to raise.</p>
+<p><strong>Plain Levenshtein is not good enough for "did you mean".</strong> It
+scores <code>hsot</code> against <code>host</code> as two edits, so a four-letter
+field name with its middle letters transposed falls outside any threshold tight
+enough to be useful. A transposition is the most common typo there is.
+Damerau-Levenshtein counts a swap as one edit and puts it back inside.</p>
+<p><strong>A zero-result query usually has no single guilty term.</strong>
+<code>host=a host=b</code> has every conjunct matching on its own while the
+conjunction is empty, which is the single most common misunderstanding of "bare
+terms AND together". The diagnostic needed a pair search as well as a
+single-term search.</p>
+<p><strong>Read the PNG.</strong> Raw wire lines were being truncated with an
+ellipsis, hiding the end of the message, which on a syslog line is usually the
+half that matters. Separately, the narrow-viewport pane switcher was declared
+<em>after</em> the media query that reveals it, so its base <code>display:
+none</code> won on source order and a viewport under 760px rendered every pane
+hidden with no switcher: a blank page. Neither was findable by reading the
+CSS.</p>
+<p><strong>Never a literal control byte in source.</strong> A sibling embeds
+real 0x00 and 0x01 bytes as key separators, so grep tools classify the file as
+binary and skip it by default, silently hiding it from any content search. Write
+<code>'\u0000'</code>, or better, join with a character that cannot occur in the
+parts.</p>
+<p><strong><code>navigator.clipboard</code> needs a secure context and
+<code>file://</code> is not reliably one.</strong> Every copyable artifact
+renders into a preselected <code>textarea</code>; a copy button is a silently
+degrading extra rather than the mechanism.</p>
+
+<h2 id="house-rules">House rules that are easy to break</h2>
+<ul>
+  <li><strong>No build step, no external resources, <code>file://</code> must
+    work.</strong> Nothing with an <code>http:</code>, <code>https:</code> or
+    protocol-relative reference.</li>
+  <li><strong>Script order is dependency order</strong>, declared in
+    <code>index.html</code> and asserted by <code>scan-deps.json</code>. A lower
+    module never reaches up.</li>
+  <li><strong><code>render.js</code> is pure and <code>ui.js</code> owns
+    state.</strong> Render takes the model and produces DOM; it attaches no
+    handlers and holds nothing.</li>
+  <li><strong>One delegated listener per static container</strong>, bound to an
+    element the renderer never replaces, so a repaint cannot leak listeners.</li>
+  <li><strong>Theming is token-only.</strong> One <code>:root</code> block, one
+    <code>body.dark</code> block re-declaring the same properties and nothing
+    else, and breakpoints that re-declare tokens rather than restating layout.</li>
+  <li><strong>The Firefox reset clears four keys by name.</strong> Every
+    application on this docroot shares an origin, so a broad
+    <code>localStorage.clear()</code> damages a sibling tool. That is a bug, not
+    a shortcut.</li>
+  <li><strong>Never an em dash or an en dash</strong>, and no ellipsis on a
+    label. <code>scan.py</code> fails on the first and warns on the second.</li>
+  <li><strong>Scratch never lands in the docroot.</strong> It is live on the
+    public web.</li>
+  <li><strong>Do not commit and never push.</strong> <code>git-go.bat</code> is
+    the user's to run.</li>
+</ul>
+
+</main>
+<footer class="page-footer">
+  <p><a href="index.html">Docs index</a> | <a href="../README.md">README.md</a> | <a href="../CLAUDE.md">CLAUDE.md</a> | <a href="../TODO.md">TODO.md</a> | <a href="../index.html">Open Firehose</a></p>
+  <p>Ohio University | Scripps College of Communications | J. Warren McClure School of Emerging Communication Technologies</p>
+</footer>
+</body>
+</html>

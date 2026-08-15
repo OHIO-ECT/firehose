@@ -1,0 +1,16 @@
+{
+  "rng":        [],
+  "names":      [],
+  "transport":  [],
+  "model":      ["names"],
+  "codes":      ["model", "rng"],
+  "eventindex": ["model"],
+  "query":      ["model", "eventindex"],
+  "inventory":  ["model", "names"],
+  "baseline":   ["model", "names"],
+  "world":      ["model", "rng", "codes", "inventory", "baseline", "transport", "eventindex"],
+  "render":     ["model", "query"],
+  "ui":         ["model", "query", "render"],
+  "menu":       ["model", "codes", "render"],
+  "app":        ["codes", "world", "ui", "menu"]
+}

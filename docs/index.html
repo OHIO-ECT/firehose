@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Firehose Documentation</title>
+<!-- The shared house sheet. ENE vendors a private copy of docs.css only
+     because it lives outside w:\tools and cannot reach this path. -->
+<link rel="stylesheet" href="../../docs.css">
+<link rel="icon" href="../images/ducky-small-canvas-clear-firehose.png">
+</head>
+<body>
+<header class="page-header">
+  <a class="back-link" href="../index.html">&larr; Open Firehose</a>
+  <h1>Firehose Documentation</h1>
+  <p class="subtitle">Centralized logging and correlation. A syslog collector, a query language that transfers to the tools you will meet at work, and a console on every device.</p>
+</header>
+
+<main class="doc-body">
+
+<h2 id="what-is-firehose">What is Firehose?</h2>
+<p><strong>Firehose</strong> is a single-page web app that simulates a syslog collector and the estate reporting to it. There is no install step, no server, and no network traffic of any kind: the devices, the messages, the indexes, and the query engine all live in the page you have open. An environment is described entirely by its <em>share code</em>, so the same code rebuilds the same environment on any machine, this term and next term.</p>
+<p>Open Firehose at <a href="../index.html">../index.html</a> to start, or pick a guide below.</p>
+
+<blockquote>No single machine knows what happened. A host's own log tells you what happened <em>to that host</em>. The truth about an outage lives in the interleaving of several machines' lines, and only the collector can show you that.</blockquote>
+
+<h2 id="the-lesson">The lesson</h2>
+<p>Students arrive believing a log server is a backup for log files. It is not. It is the only place the <em>system</em> has a single timeline, and building that timeline is the entire skill.</p>
+<p>The second half is that centralization is lossy in <em>both</em> directions, which is why the tool ships a console as well as a collector:</p>
+<ul>
+  <li><strong>The collector keeps what the host lost.</strong> A device that crashed, was reimaged, filled its <code>/var</code>, or rotated its logs an hour ago still has its last words on the collector.</li>
+  <li><strong>The host keeps what the collector lost.</strong> UDP does not retransmit. A burst that overran the socket buffer is a gap on the collector and is sitting intact in <code>/var/log</code> on the box. Sequence numbers make the gap visible.</li>
+</ul>
+
+<h2 id="two-decisions">Two decisions that shape everything else</h2>
+<p><strong>The collector's view is a projection, never the truth.</strong> Every device has a complete, correct local log. The collector's copy is derived from it through the things that really happen between an originator and a collector: UDP loss, relay rewriting, clock skew, rate-limit suppression, format downgrade, reordering. Every discrepancy you find is therefore the consequence of a modelled mechanism rather than a scripted surprise, and the tool can always tell you <em>why</em> a line is missing.</p>
+<p><strong>Every message carries two timestamps.</strong> The time the originator stated, and the time the collector wrote it down. They disagree on purpose, and telling them apart is a graded skill. Every query runs on the stated clock by default; add <code>by arrival</code> and watch the same result set reorder.</p>
+
+<h2 id="what-you-can-do">What you can do</h2>
+<ul>
+  <li><strong>Read real syslog.</strong> RFC 3164, RFC 5424 and Cisco IOS messages, rendered byte-faithfully. The <code>raw</code> view is the exact line that came off the wire; <code>grid</code> decodes it into columns. Click any message and the Detail pane spells out the PRI arithmetic.</li>
+  <li><strong>Query it.</strong> Bare text greps. Field filters, regex, CIDR, boolean logic and time windows narrow it. Pipe stages aggregate it: <code>count by</code>, <code>rate</code>, <code>unique</code>, <code>context</code>, <code>first by</code>, <code>join on</code>. The shape is deliberately vendor-neutral so the habit transfers to SPL, KQL, Elastic or <code>journalctl</code>.</li>
+  <li><strong>Prove loss with <code>gap</code>.</strong> Devices running <code>service sequence-numbers</code> number every message they send. A hole in the numbering is proof the collector never received something, and the local log on the box still has it.</li>
+  <li><strong>Find the dead with <code>silence</code>.</strong> The one question a search box cannot answer. A device that has stopped sending cannot be found by searching for anything of its, because there is nothing of its left to search. <code>silence</code> reads the inventory instead of the stream.</li>
+  <li><strong>Work at a scale where reading is not an option.</strong> Five tiers, from a single device you can read line by line up to several thousand devices and hundreds of thousands of messages. At the top tiers scrolling is meaningless, which is the point: you reach for the query bar because there is no alternative.</li>
+  <li><strong>Share an environment exactly.</strong> A code is nine characters and pins the world completely. Faculty post one assignment code and every student gets their own environment under identical parameters.</li>
+</ul>
+
+<h2 id="what-is-built">What is built so far</h2>
+<p>Firehose is being built in six milestones and is currently at the end of the first. What works today:</p>
+<ul>
+  <li>All five scale tiers, generating and querying inside budget.</li>
+  <li>The three message formats, the complete facility and severity tables, and PRI decoding.</li>
+  <li>The full query language, including <code>gap</code> and <code>silence</code>.</li>
+  <li>The devices pane, the collector pane in both views, and the decoded detail view.</li>
+  <li>Share codes in both forms, theming, and high-visibility mode.</li>
+</ul>
+<p>What is coming, in order: a live clock and follow mode; then the fault and red-herring libraries with the transport pass that makes the collector's copy genuinely lossy; then the per-device console; then assignment mode and grading. Each guide below marks the sections that describe work not yet shipped.</p>
+
+</main>
+
+<nav class="index-grid" aria-label="Guides">
+
+  <a class="tile" href="student.html">
+    <h2>Student Guide</h2>
+    <p>The three panes, the query language in full, the two clocks, the severity inversion, and the traps that make a message mean something other than what it says.</p>
+  </a>
+
+  <a class="tile" href="faculty.html">
+    <h2>Faculty Guide</h2>
+    <p>Assigning with a code, what each setting changes, the scale ladder with measured numbers, the message formats as reference, and three lab shapes that work.</p>
+  </a>
+
+  <a class="tile" href="maintainer.html">
+    <h2>Maintainer Guide</h2>
+    <p>The pass discipline, the truth-versus-projection split, the row remap, the solvability invariants, the harnesses, and the traps that have already bitten.</p>
+  </a>
+
+  <a class="tile tile-secondary" href="../README.md">
+    <h2>Maintainer README</h2>
+    <p>Technical reference: how to run it, the module layout one row per file, the conventions, and how to drive the harnesses.</p>
+  </a>
+
+</nav>
+
+<footer class="page-footer">
+  <p>Firehose source lives at <a href="../index.html">../index.html</a>. Design document: <a href="../CLAUDE.md">CLAUDE.md</a>. Backlog: <a href="../TODO.md">TODO.md</a>.</p>
+  <p>Ohio University | Scripps College of Communications | J. Warren McClure School of Emerging Communication Technologies</p>
+</footer>
+</body>
+</html>

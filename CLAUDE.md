@@ -424,6 +424,137 @@ can drift. Targeted `body.dark .thing` overrides are a last resort; ENE has
 about 16 across 4,300 lines and almost all are SVG fill or stroke. If you are
 writing the seventeenth, the value wants to be a token.
 
+### The hamburger drawer is ENE's, and its submenus pop out to the left
+
+The main menu is a body-level `.dropdown-drawer` positioned against the
+hamburger at open time, not a child of the toolbar: a light panel with a 2px
+green border, bold `.drawer-item` rows, uppercase `.drawer-section` headings
+separated by hairlines, `.drawer-toggle-state` pills carrying the state, and a
+red `.drawer-item-danger` row. The hamburger itself is `.btn-tertiary`,
+bordered in Putnam at normal weight rather than in green.
+
+**The menu grows leftward from the hamburger, never downward from it.** The
+drawer opens beside the button with its top level with the button, and a
+`.drawer-popout` submenu opens as a further column to the drawer's left,
+top-aligned with the drawer rather than with its own parent row. Button,
+drawer, submenu: one horizontal expansion out of the corner, right to left.
+
+The rows are ordered the way ENE orders its drawer: **actions first**
+(New Environment, Scale, Load Code), then a single `Share` section heading,
+then a **Settings** submenu holding the display preferences with the
+destructive row last, then Help, then a **More** submenu carrying Getting
+Started, Documentation and About. The principle is that a menu is read top to
+bottom by somebody who already knows what they want, so things done often sit
+above things read once.
+
+**Why:** User instruction, 2026-08-15: "make main menu visually match ENE main
+menu", then "main menu drawers should pop out to the left and the open down",
+then, correcting it, "main menu drawers need to open to the left not down."
+The class names and every measurement are lifted from `w:\ene\styles.css`
+around lines 3746 to 4015, so the two stay recognisably one family. ENE's own
+comment gives the reason left is the right direction for a submenu: these
+drawers anchor to the right edge of the toolbar, so a left-side popout is the
+one that stays on screen. The **direction of the main drawer is where Firehose
+departs from ENE**, whose drawer drops below its button.
+
+**How to apply:** Three mechanics are load-bearing and were all learned from
+ENE rather than invented.
+
+- **The drawer is a body-level sibling.** Nested in the toolbar it would be
+  clipped by the header and would inherit its stacking context.
+- **The popout is `position: fixed`**, with its `top` and `right` written by
+  JavaScript from the **drawer's** `getBoundingClientRect()`, not its parent
+  row's. The drawer scrolls, and `overflow-y: auto` implicitly clips
+  `overflow-x` too, so an absolutely positioned popout would be cut off at the
+  drawer's edge.
+- **Top-aligning the submenu to the drawer is what makes the menu read as
+  opening sideways.** Started at its own row, a submenu visibly falls away
+  downward, and a row near the bottom of a long drawer would open its submenu
+  most of the way down the window. Top-aligned, the two panels sit as a pair.
+- **Measure after showing, then pull back on screen.** Neither panel's size is
+  known until it is laid out. The drawer is lifted when it would run off the
+  bottom; a submenu with no room on the left is flipped to the drawer's right
+  rather than pushed off the edge. `GAP` and `EDGE` are the only two numbers
+  involved and both are named.
+- **The popout is a SIBLING of its parent row, not a child of it**, and this
+  is the one place Firehose deliberately departs from ENE's markup. ENE nests
+  the submenu inside the parent `<button>`, which is invalid (a button may not
+  contain buttons) and is only survivable because the DOM is built through
+  `createElement` rather than parsed from markup. It also shadowed the click
+  dispatch: a row inside a submenu has the parent's `data-popout` as an
+  ancestor, so `closest('[data-popout]')` matched the container before
+  `closest('[data-act]')` ever saw the row, and clicking Dark Mode silently
+  collapsed the submenu instead of changing the theme. Nothing is lost by
+  unnesting, because a `position: fixed` popout never needed to be a
+  descendant to be placed. Visibility rides `.is-open` on the popout itself.
+- **A toggle leaves the drawer open**, so several preferences can be set in one
+  visit and the pill updates under the cursor. High Visibility resizes the
+  type and therefore the drawer, so reposition the open popout afterwards or
+  it drifts away from its parent row.
+- **`.drawer-item[hidden]` needs an explicit rule.** The class selector's
+  `display: block` beats the user agent's `[hidden]` rule at equal specificity,
+  so without it the HTML `hidden` attribute does nothing on a menu row. ENE
+  records the same trap after being bitten by it.
+
+Firehose deliberately does **not** use `iz.css`'s `.ect-nav-menu`, which is a
+dark green panel of links. The shared sheet is still linked for the brand
+palette. Do not reintroduce the link-panel styling on this menu.
+
+### The About box is DigSite's, and Getting Started shows once on first use
+
+The About box follows DigSite's shape: the app name as a heading, one bold
+sentence of thesis, the Izzy line paired with a plain statement of what does
+and does not leave the machine, the author byline over the school and a link to
+the university, then a muted copyright line last.
+
+Getting Started opens automatically on first use, gated on the
+`firehose.welcome` key, and sits first on the menu ever after. It ends in a row
+of clickable example queries.
+
+**Why:** User instruction, 2026-08-15: "Create a Getting Started window, show it
+upon first use of the app, and list it in the Main menu", then "make about box
+match DNSDance". No `dnsdance` directory exists anywhere on the share; "The DNS
+Dance" is DigSite's signature view, so DigSite is what was matched.
+
+**How to apply:** One line is deliberately **not** copied. DigSite's About reads
+"Copyright 2026 Douglas R. Bowie. All rights reserved.", which contradicts the
+house MIT `LICENSE` sitting in the same directory and naming Ohio University -
+ECT Department. Firehose keeps its About consistent with its own LICENSE, and
+the discrepancy is raised in `TODO.md` under Notes rather than settled quietly.
+If the LICENSE is the thing that should move, move both together.
+
+The Scripps College of Communications line is carried alongside the McClure one,
+because an application that omits the ECT header band owes the full attribution
+somewhere and this modal is where the standard puts it. Do not drop it while
+matching a sibling that has a header band to carry it instead.
+
+### The docs are ENE-shaped and the tables of contents are audited
+
+`docs/index.html` is a prose overview closing on an `.index-grid` of `.tile`
+cards, one per guide, plus a `.tile-secondary` back to the README, which is
+ENE's arrangement rather than the bare tile page the umbrella document
+describes. The three guides carry a page-header, a hand-maintained `nav.toc`, a
+`doc-body` and a page-footer.
+
+**Why:** User instruction, 2026-08-15: "create /docs like ENE".
+
+**How to apply:** Firehose links the **shared** `../../docs.css` and vendors
+nothing. ENE keeps a private `docs/docs.css` only because it lives outside
+`w:\tools` and cannot reach that path; DigSite and Hostbound vendor copies that
+have since drifted from the shared sheet by 1,572 bytes, which is the outcome to
+avoid rather than the practice to copy.
+
+**The table of contents is hand-maintained**, and the standard names keeping it
+in step as the most-forgotten step in the whole house. Do not eyeball it: a
+throwaway Playwright script that walks every `.toc a` href against
+`document.getElementById`, and every `.doc-body h2[id]` and `h3[id]` back
+against the TOC, settles it in seconds and caught nothing only because it was
+run. Delete the script after the run; it is scratch.
+
+Every section describing unbuilt work says so explicitly, and the milestone that
+builds it owns updating those sections. `TODO.md` row **D7** carries the list of
+places to walk.
+
 ### Both boot guards
 
 `app.js` ends with `if (!window.__skipAppInit) document.addEventListener(...)`,
@@ -490,7 +621,109 @@ Nothing test-related is published on the docroot.
 
 ## 7. As built (Milestone 1)
 
-Recorded at the close of M1.
+Fourteen modules, three harnesses, `scan.py` clean apart from the missing ducky
+asset. The full record of what each row cost is in `TODO.md`; what follows is
+the part a future reader needs and could not reconstruct from the code.
+
+### The baseline scheduler must scale, not accumulate
+
+A device's event times are drawn as a whole schedule of `rng.gap` values, then
+**scaled onto the window**. The obvious version, accumulating gaps into a
+running clock and emitting until it passes `tEnd`, is wrong.
+
+**Why:** Found by measurement on 2026-08-15, not by reasoning. Accumulated gaps
+are a random walk, so a device exhausts its event budget somewhere either side
+of the window's end and on average well before it. On a Campus world **all 92
+devices had gone quiet by 13:20 against a 16:00 window**, so `silence 30m`
+returned the entire estate and a dead device was indistinguishable from a
+healthy one. The most important verb in the tool was measuring the generator
+rather than the world.
+
+**How to apply:** Scaling preserves the gap distribution's shape, keeps the
+draw count at exactly one per event, and puts the last message near the end of
+the window. `t_world.js` asserts the median in-service device is quiet for no
+more than fifteen minutes at the close of the window, at every tier. That
+assertion is the tripwire; treat a failure as a generator bug rather than as a
+threshold to raise. Any future diurnal shaping is a time warp applied to the
+scaled schedule, never a per-gap multiplier, which would reintroduce exactly
+the drift the scaling removes.
+
+### One benign quiet device is placed deliberately, not drawn
+
+Every tier above Single forces one device from the fill roles to
+`decommissioned`, in addition to whatever the random lifecycle draw produced.
+
+**Why:** Solvability invariant 7. The random draw is about one in forty, so at
+Small tier with twelve devices most seeds produced none at all, and `silence`
+would have returned exactly one row: the answer.
+
+**How to apply:** The draw is unconditional even when the random pass already
+produced a quiet device, so the pass consumes a fixed number of draws either
+way. It picks from `access`, `ap`, `web`, `db` and `esx` rather than from the
+guaranteed infrastructure, because a decommissioned core switch is a different
+puzzle. When the fault library lands, check this still holds at every tier
+rather than assuming it.
+
+### Two query diagnostics that the harness found, not the design
+
+Both went in after `t_query.js` failed on them, and both are worth keeping.
+
+**Damerau-Levenshtein, not plain Levenshtein**, for the "did you mean" on an
+unknown field. Plain Levenshtein scores `hsot` against `host` as two edits, so
+a four-letter field name with its middle letters transposed falls outside any
+threshold tight enough to be useful. A transposition is the most common typo
+there is; counting a swap as one edit puts it back inside.
+
+**A pair diagnosis** when every conjunct matches on its own but the query as a
+whole does not. `host=a host=b` is the single most common misunderstanding of
+"bare terms AND together", and the original diagnostic, which only looked for a
+term matching nothing, had nothing to say about it. The pair search is
+quadratic and is capped at the first five conjuncts.
+
+### Read the PNG. Two layout bugs were invisible in the source
+
+`shot.py` found both, and neither was findable by reading the CSS.
+
+Raw wire lines were being truncated with an ellipsis, hiding the end of the
+message, which on a syslog line is usually the half that matters. The fix is
+that `.fh-log-rows` drops `right: 0` and rows are `width: max-content`, so the
+pane scrolls sideways instead. The decoded grid still truncates per cell,
+because that view exists to be scanned rather than read.
+
+The narrow-viewport pane switcher was declared **after** the media query that
+reveals it, so its base `display: none` won on source order. Below 760px every
+pane is hidden and the switcher chooses one, so the result was a blank page.
+Declared before the breakpoints now, with a comment saying why.
+
+**How to apply:** The standing rule already says to read the PNG rather than
+ask for a screenshot. These are what that rule is for. A CSS rule that reveals
+something must be declared after the rule that hides it, and the responsive
+section sitting at the bottom of the file makes that easy to get backwards.
+
+### `t_gap.js` was folded into `t_query.js`
+
+`gap` and `silence` are query stages, their tests need the same Campus world,
+and a separate harness would have duplicated the fixture to prove the same
+things. The coverage is in `t_query.js` under its own comment banners,
+including a synthetic sequence hole punched into a real ladder and then
+restored.
+
+**How to apply:** The naming convention says a harness is named after the row
+that introduced it. Where a row's coverage lives somewhere else, say so in the
+Done row rather than shipping an empty file to satisfy the convention.
+
+### Measured, and left to disagree with the design
+
+The tier ladder measured over four seeds each is recorded in `TODO.md` under
+Notes. Every tier lands inside its design band and the 250 ms cold-query budget
+is met with room to spare: the worst case, a bare-text grep at Firehose tier
+where no index can drive and every message must be rendered, measured 156 ms
+over 578,934 events.
+
+**How to apply:** The design figures in `model.TIERS` are not edited to match
+the measurements. Nightshift's aspirational alerts-per-hour column was never
+met and recording that was worth more than moving the number; the gap between
+intended and actual is information about the generator.
 
 ---
 

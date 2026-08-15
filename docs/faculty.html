@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Faculty Guide</title>
+<link rel="stylesheet" href="../../docs.css">
+<link rel="icon" href="../images/ducky-small-canvas-clear-firehose.png">
+</head>
+<body>
+<header class="page-header">
+  <a class="back-link" href="index.html">&larr; Docs index</a>
+  <h1>Faculty Guide</h1>
+  <p class="subtitle">Assigning with a code, what each setting changes, the scale ladder with measured numbers, the formats as reference, and three lab shapes that work.</p>
+</header>
+<nav class="toc" aria-label="Table of contents">
+  <details open>
+    <summary>On this page</summary>
+    <ul>
+      <li><a href="#assigning">Assigning work</a></li>
+      <li class="toc-sub"><a href="#code-forms">The two code forms</a></li>
+      <li class="toc-sub"><a href="#posting-a-code">Posting a code</a></li>
+      <li class="toc-sub"><a href="#what-a-code-pins">What a code does and does not pin</a></li>
+      <li><a href="#settings">The settings</a></li>
+      <li class="toc-sub"><a href="#scale">Scale</a></li>
+      <li class="toc-sub"><a href="#family-and-count">Fault family and count</a></li>
+      <li class="toc-sub"><a href="#transport-realism">Transport realism</a></li>
+      <li class="toc-sub"><a href="#hints">Hints</a></li>
+      <li><a href="#the-scale-ladder">The scale ladder, measured</a></li>
+      <li class="toc-divider"><a href="#format-reference">Format reference</a></li>
+      <li class="toc-sub"><a href="#pri-reference">PRI, facilities, severities</a></li>
+      <li class="toc-sub"><a href="#wire-formats">The three wire formats</a></li>
+      <li class="toc-sub"><a href="#transports">Transports and roles</a></li>
+      <li><a href="#the-trap-catalogue">The trap catalogue</a></li>
+      <li><a href="#faults-and-herrings">Faults and red herrings</a></li>
+      <li class="toc-sub"><a href="#infrastructure-faults">Infrastructure faults</a></li>
+      <li class="toc-sub"><a href="#security-faults">Security faults</a></li>
+      <li class="toc-sub"><a href="#herrings">Red herrings</a></li>
+      <li><a href="#grading">Grading</a></li>
+      <li><a href="#lab-shapes">Three lab shapes that work</a></li>
+      <li><a href="#what-is-built">What is built today</a></li>
+    </ul>
+  </details>
+</nav>
+<main class="doc-body">
+
+<p>Firehose generates a syslog environment from a share code. Everything is
+client side: no accounts, no server, no network traffic, and no answer key to
+distribute. This guide covers assigning work, what each setting changes, and how
+to build a lab around it.</p>
+
+<h2 id="assigning">Assigning work</h2>
+
+<h3 id="code-forms">The two code forms</h3>
+<table>
+  <tr><th>Form</th><th>Meaning</th></tr>
+  <tr><td><code>FH1-<em>MM</em><em>SSSSSSS</em></code></td><td>A specific environment. Two mode characters carry the settings, seven carry the seed. Everyone who opens it sees <strong>the same</strong> messages.</td></tr>
+  <tr><td><code>FHO-<em>MM</em></code></td><td>An assignment code. Carries the settings and <strong>no seed</strong>, so every student who opens it gets <strong>their own</strong> environment under identical parameters.</td></tr>
+</table>
+<p>Both go in the toolbar box, or in the URL after a <code>#</code>:</p>
+<pre>index.html#FH1-3400000AA
+index.html#FHO-34</pre>
+
+<h3 id="posting-a-code">Posting a code</h3>
+<p><code>FHO-</code> is the one to post in Canvas. Because it pins the settings
+and not the seed, two students comparing screens see different devices,
+different hostnames and different messages, while facing exactly the same
+problem at exactly the same difficulty. Nobody can hand over an answer, and you
+do not have to author anything.</p>
+<p>Resolving an <code>FHO-</code> code mints a fresh <code>FH1-</code> code and
+puts it in the address bar, so a student's own reloads reproduce <em>their</em>
+environment. Only re-entering the <code>FHO-</code> code rolls a new one. Ask
+students to submit their <code>FH1-</code> code with their work: it lets you
+open exactly what they were looking at.</p>
+<p>Use <code>FH1-</code> when you want everyone on the same thing: a worked
+example on the projector, a make-up exam, or a bug report.</p>
+<p>To produce a code, open the app, set the scale from
+<strong>&#9776; &rarr; Scale</strong>, then
+<strong>&#9776; &rarr; Share This Environment</strong>. The card gives you both
+the code and a full URL.</p>
+
+<h3 id="what-a-code-pins">What a code does and does not pin</h3>
+<p>A code fully determines its environment. This is a stronger guarantee than it
+sounds, and it is worth knowing which settings are inside it:</p>
+<ul>
+  <li><strong>Scale, fault family and fault count are mixed into the seed</strong>
+    before anything is generated, because all three change the shape of the
+    world. Change any of them and it is a different environment.</li>
+  <li><strong>Hints and transport realism are not.</strong> They change what is
+    shown or what the collector received, not what happened. Toggle either and
+    the underlying environment is byte-identical.</li>
+</ul>
+<p>A code minted by a future version that adds a setting will <em>refuse to
+load</em> rather than quietly open at the wrong scale. If a student reports a
+code that will not open, that is the check firing and the fix is a current
+code, not a workaround.</p>
+
+<h2 id="settings">The settings</h2>
+
+<h3 id="scale">Scale</h3>
+<p>The single biggest lever, and the one to choose first. It sets how many
+devices exist and therefore how many messages there are, which decides whether
+reading is an option.</p>
+<ul>
+  <li><strong>Single</strong> teaches the message format and nothing else. One
+    device, no traps, a few hundred lines, and a toolbar toggle that shows the
+    same message as RFC 3164 and RFC 5424 side by side. Use it for the first
+    thirty minutes of the first session and never again.</li>
+  <li><strong>Small</strong> is the first tier where correlation is possible.
+    Still scrollable on purpose, so a student can see the whole problem before
+    being asked to query it.</li>
+  <li><strong>Campus</strong> is where filtering stops being optional. Relays
+    appear, and sequence numbers turn on, so loss becomes provable.</li>
+  <li><strong>Enterprise</strong> spans several sites, and above this tier
+    sites carry <em>different timezones</em>, which is where the timezone trap
+    becomes available.</li>
+  <li><strong>Firehose</strong> is unreadable by design. Silence detection is
+    the only practical way to find a device that has stopped.</li>
+</ul>
+
+<h3 id="family-and-count">Fault family and count</h3>
+<p>Family selects infrastructure faults, security faults, or a mix. Count
+selects one fault, two, or two where the louder one is a deliberate diversion
+and the quiet one carries the real damage.</p>
+<p>Both are carried in the code and mixed into the seed today. The fault library
+itself arrives in milestone 3; until then every environment is a clean baseline,
+which is still a perfectly good format-and-query lab.</p>
+
+<h3 id="transport-realism">Transport realism</h3>
+<p>How lossy the path between the devices and the collector is:
+<strong>clean</strong> (nothing lost), <strong>realistic</strong> (ordinary UDP
+loss, ordinary skew, ordinary suppression), or <strong>hostile</strong> (a bad
+day on a saturated link).</p>
+<p>This is the dial to reach for when a lab is too easy or a student is
+drowning, because <strong>it does not regenerate the environment</strong>. The
+same devices, the same messages, the same fault; only what reached the collector
+changes. That is what makes it safe to adjust mid-assignment.</p>
+
+<h3 id="hints">Hints</h3>
+<p>Off by default. Like transport realism, toggling hints leaves the environment
+byte-identical, so a student who turns them on has not changed the problem.</p>
+
+<h2 id="the-scale-ladder">The scale ladder, measured</h2>
+<p>Design targets against what the generator actually produces, median of four
+seeds per tier. Build and query times are from a headless run on ordinary
+hardware; a classroom laptop will be in the same order.</p>
+<table>
+  <tr><th>Tier</th><th>Devices</th><th>Messages</th><th>Build</th><th>Slowest query</th><th>Teaches</th></tr>
+  <tr><td>Single</td><td>1</td><td>~500</td><td>1 ms</td><td>1 ms</td><td>The message format. Decode a PRI by hand.</td></tr>
+  <tr><td>Small</td><td>8 to 12</td><td>~5,000</td><td>3 ms</td><td>2 ms</td><td>Correlation across a handful of boxes.</td></tr>
+  <tr><td>Campus</td><td>60 to 120</td><td>~45,000</td><td>25 ms</td><td>13 ms</td><td>Filtering is mandatory. Relays appear.</td></tr>
+  <tr><td>Enterprise</td><td>400 to 800</td><td>~170,000</td><td>103 ms</td><td>49 ms</td><td>Aggregation earns its place. Multiple timezones.</td></tr>
+  <tr><td>Firehose</td><td>2,000 to 5,000</td><td>~425,000</td><td>270 ms</td><td>156 ms</td><td>Silence detection is the only way to find a dead device.</td></tr>
+</table>
+<p>The "slowest query" column is the worst case on purpose: a bare-text search
+across every message, where no index can help and every message has to be
+rendered to be searched. A filtered query at the same scale is one to fifteen
+milliseconds. Nothing a student types should ever feel slow.</p>
+
+<h2 id="format-reference">Format reference</h2>
+
+<h3 id="pri-reference">PRI, facilities, severities</h3>
+<pre>PRI = facility * 8 + severity</pre>
+<p>Facilities 0 to 23: <code>kern user mail daemon auth syslog lpr news uucp
+cron authpriv ftp ntp audit alert clock</code>, then <code>local0</code> through
+<code>local7</code>.</p>
+<p>Severities 0 to 7: <code>emerg alert crit err warning notice info
+debug</code>. <strong>Lower is more severe</strong>, which is worth one dedicated
+minute of class time because it is backwards from every student's intuition.</p>
+<p>The query language compares by urgency rather than by number, so
+<code>severity&lt;=err</code> means "err and worse". There is deliberately no way
+to compare on the raw number.</p>
+
+<h3 id="wire-formats">The three wire formats</h3>
+<p>Which format a device emits is a property of its role, so a single collector
+carries all three at once, exactly as a real one does.</p>
+<p><strong>RFC 3164</strong> (BSD legacy, most network gear):</p>
+<pre>&lt;34&gt;Oct 11 22:14:15 sw-core-01 %LINK-3-UPDOWN: Interface GigabitEthernet0/1, changed state to down</pre>
+<p>No year, no timezone, no sub-second, space-padded day of month. Every one of
+those absences is a trap you can build a lab on.</p>
+<p><strong>RFC 5424</strong> (modern, what they should be deploying):</p>
+<pre>&lt;165&gt;1 2026-08-15T14:02:11.003-04:00 web03.example.org nginx 1420 - [origin ip="10.14.3.21"] upstream timed out</pre>
+<p><strong>Cisco IOS</strong> (RFC 3164 plus house conventions):</p>
+<pre>000247: *Aug 15 14:02:11.123: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to down</pre>
+<p>The sequence number comes from <code>service sequence-numbers</code> and is
+what makes loss provable. The asterisk before the month means the clock is not
+NTP-synchronized, which is a free tell worth pointing out.</p>
+
+<h3 id="transports">Transports and roles</h3>
+<p>Devices forward over UDP 514, TCP 514 or TLS 6514. UDP is the default because
+it is the default in the real world, and it is the only one that loses anything.
+Where a site has a relay, devices forward to the relay and the relay forwards to
+the collector, which is the two-hop shape the relay-rewrite trap needs.</p>
+<p>Sixteen roles generate: core, distribution and access switches, edge routers,
+firewalls, access points, hypervisors, and Linux servers running web, database,
+mail, load balancer, DNS, DHCP, NTP, relay and backup workloads. Each has its own
+chatter, its own facilities, and its own native format.</p>
+
+<h2 id="the-trap-catalogue">The trap catalogue</h2>
+<p>These are not the faults. They are the friction that makes finding a fault a
+skill, and every one is settleable from evidence in the environment. The student
+guide covers each in detail; this is the summary and where each becomes
+available.</p>
+<table>
+  <tr><th>Trap</th><th>What the student sees</th><th>How they settle it</th><th>From</th></tr>
+  <tr><td>UDP loss</td><td>A hole in sequence numbers</td><td><code>gap</code> proves it; the lines are intact on the box</td><td>Campus</td></tr>
+  <tr><td>Rate-limit suppression</td><td>"suppressed N messages"</td><td>The count, and the full set locally</td><td>Campus</td></tr>
+  <tr><td>Relay rewrite</td><td>Fifty devices all logging as the relay</td><td>Source address, and the device's own config</td><td>Campus</td></tr>
+  <tr><td>Clock skew</td><td>An effect before its cause</td><td><code>by arrival</code>, and the unsynchronized-clock asterisk</td><td>Campus</td></tr>
+  <tr><td>Timezone</td><td>A device consistently an hour off</td><td>The inventory records each site's timezone</td><td>Enterprise</td></tr>
+  <tr><td>Severity misuse</td><td>Routine chatter logged at <code>err</code></td><td>Stop filtering by severity alone</td><td>Small</td></tr>
+  <tr><td>Rotation</td><td>The local log starts mid-morning</td><td>The collector has the earlier lines</td><td>Milestone 4</td></tr>
+  <tr><td>Silence</td><td>A device stops appearing</td><td><code>silence</code>, then discriminate</td><td>Small</td></tr>
+</table>
+<p><strong>Silence is the hardest and most valuable signal in the tool</strong>,
+and it is worth building at least one exercise around it explicitly. Every
+environment above Single contains at least one device that is quiet for a
+perfectly good reason, so <code>silence</code> never points straight at an
+answer.</p>
+
+<h2 id="faults-and-herrings">Faults and red herrings</h2>
+<p class="doc-section-lede">The libraries below arrive in milestone 3. They are
+listed here so a course can be planned around them, and because the shape of
+what is coming is already fixed.</p>
+
+<h3 id="infrastructure-faults">Infrastructure faults</h3>
+<p>Each is a chain that starts on one device and produces symptoms on others.
+The symptom count is what makes correlation necessary rather than optional.</p>
+<table>
+  <tr><th>Fault</th><th>Root cause</th><th>Where it surfaces</th></tr>
+  <tr><td>link-flap</td><td>A failing SFP or cable</td><td>Interface storm on the switch, timeouts on every host behind it</td></tr>
+  <tr><td>stp-topology</td><td>A loop from a patch change</td><td>Topology changes fanning out, brief unreachability everywhere</td></tr>
+  <tr><td>dhcp-exhaustion</td><td>Pool too small after an enrollment surge</td><td>No free leases on the server, failed joins on clients</td></tr>
+  <tr><td>ntp-drift</td><td>One server lost its time source</td><td>Skew grows; downstream auth failures look impossible</td></tr>
+  <tr><td>dup-ip</td><td>A static address collides with a lease</td><td>ARP conflicts on two hosts, intermittent loss for both</td></tr>
+  <tr><td>disk-full</td><td>A runaway job fills <code>/var</code></td><td>Write failures, then syslog itself stops forwarding, then silence</td></tr>
+  <tr><td>oom-loop</td><td>A memory leak triggers the OOM killer</td><td>Kill and restart cycle, upstream 502s on the load balancer</td></tr>
+  <tr><td>cert-expiry</td><td>A certificate lapsed at midnight</td><td>TLS failures across every client of one service, all at once</td></tr>
+  <tr><td>psu-thermal</td><td>A failing supply in one rack</td><td>Environment alarms, then correlated reboots of unrelated-looking devices</td></tr>
+  <tr><td>raid-degraded</td><td>A disk failed in an array</td><td>Controller warnings, then latency, then timeouts three hops away</td></tr>
+  <tr><td>bgp-flap</td><td>An unstable peer</td><td>Adjacency changes, periodic loss for one prefix</td></tr>
+  <tr><td>backup-saturation</td><td>A backup job outgrew its window</td><td>Nightly latency and drops. Recurring, and authorized.</td></tr>
+  <tr><td>logging-misconfig</td><td>Someone raised the trap level in a change</td><td>The device is healthy and silent. The absence is the fault.</td></tr>
+</table>
+<p><code>disk-full</code> and <code>logging-misconfig</code> can only be found by
+noticing silence, and belong at Enterprise and Firehose tiers.</p>
+
+<h3 id="security-faults">Security faults</h3>
+<p>Modelled as log metadata only. There is no field anywhere in the tool that
+can hold a command line, so no payload can be displayed because no payload
+exists to display.</p>
+<table>
+  <tr><th>Fault</th><th>Chain</th><th>Where it surfaces</th></tr>
+  <tr><td>spray-then-success</td><td>Failed auth across many hosts, then one success</td><td><code>authpriv</code> across the fleet, then a lone accepted login</td></tr>
+  <tr><td>lateral-session</td><td>One credential, many sessions</td><td>Sessions opening on many hosts within minutes, from one source</td></tr>
+  <tr><td>log-tampering</td><td>The local log truncated after the fact</td><td>The collector's copy still has it</td></tr>
+  <tr><td>beacon-interval</td><td>Regular, low-volume outbound</td><td>Only visible through <code>rate</code> bucketing, never by eye</td></tr>
+  <tr><td>rogue-dhcp</td><td>An unauthorized server answering</td><td>Wrong gateways, conflicting offers logged on two servers</td></tr>
+</table>
+<p><code>log-tampering</code> is the case that argues for a collector more
+forcefully than anything else in the tool, and it is the same mechanism as
+rotation pointed the other way.</p>
+
+<h3 id="herrings">Red herrings</h3>
+<p>A red herring has to look real <em>and</em> be settleable from a record that
+actually exists in the environment. That is a hard requirement, checked
+automatically before release: a herring whose disproof did not generate is an
+unfair herring and fails the build.</p>
+<p>Planned: an authorized vulnerability scan (settled by the change calendar), a
+backup service account failing auth after a password expiry (the inventory), a
+nightly backup saturating a link on schedule (a recurring maintenance window), a
+new device onboarding noisily (its install date), a developer's own subnet scan
+(the asset owner), NTP skew making a sequence look impossible (the device's NTP
+status), a vendor logging health at <code>err</code> (a prior ticket saying so),
+and a decommissioned host quiet for a week (its lifecycle status).</p>
+<p>That last one is load-bearing and already ships: it is what keeps
+<code>silence</code> from being an auto-solve.</p>
+
+<h2 id="grading">Grading</h2>
+<p>Assignment mode arrives in milestone 5. The shape is fixed:</p>
+<p>Students file a finding naming the <strong>root cause device</strong>, the
+<strong>fault class</strong> from a fixed list, the <strong>first
+occurrence</strong> in <em>stated</em> time, the <strong>affected
+devices</strong>, and <strong>pinned evidence</strong> of which at least one line
+must come from a device other than the root cause. That last constraint is how
+the correlation requirement becomes a form rule rather than a hope.</p>
+<p>Four scoreboard values, and they are <strong>never collapsed into a single
+percentage</strong>, because collapsing them destroys exactly the information a
+student needs:</p>
+<ol>
+  <li><strong>Root cause.</strong> Correct device and correct mechanism,
+    reported separately: naming the right box and the wrong mechanism is a
+    different error from the reverse.</li>
+  <li><strong>Scope.</strong> Affected devices found, missed, and over-claimed.
+    Over-claiming is the common failure and gets its own number.</li>
+  <li><strong>Timeline.</strong> First-occurrence accuracy, and whether the
+    student used stated or arrival time. Students get this wrong the first time,
+    which is the point of asking.</li>
+  <li><strong>Method.</strong> How many distinct devices the evidence spans, and
+    whether the earliest available evidence was found.</li>
+</ol>
+<p>Grading runs entirely in the browser, so there is no answer key to
+distribute and nothing to leak. Hand-in is a plain-text report the student
+pastes into Canvas.</p>
+
+<h2 id="lab-shapes">Three lab shapes that work</h2>
+<p><strong>1. The format hour.</strong> Single tier, one code for everyone.
+Students decode ten PRIs by hand and check themselves against the Detail pane,
+then flip the format toggle and write down every difference between RFC 3164 and
+RFC 5424. Finish with the question that matters: which absences in 3164 could
+cause you to misread an outage? Forty minutes, no correlation, no query
+language.</p>
+<p><strong>2. The aggregation drill.</strong> Campus tier, an
+<code>FHO-</code> code so everyone has their own. A worksheet of questions
+answerable only by pipe stages: which host is noisiest, when did the noise start,
+which facility dominates, which devices have sequence gaps, which devices are
+silent. Students submit the query they used, not just the answer, because the
+query is the skill. Good as a lab practical.</p>
+<p><strong>3. The clock argument.</strong> Enterprise tier, one shared
+<code>FH1-</code> code. Give students a sequence of events that appears
+impossible on stated time and ask them to explain it. They have to discover
+<code>by arrival</code>, work out which device disagrees with the collector, and
+then separate genuine skew from a device in another timezone. This is the lab
+that makes the two-clock design land, and it works even before the fault library
+ships.</p>
+
+<h2 id="what-is-built">What is built today</h2>
+<p>Firehose is at the end of milestone 1 of six. Everything above is accurate
+about what ships today <em>except</em> the sections explicitly marked as
+arriving later: the fault and herring libraries, grading, the console, and the
+context registers.</p>
+<p>What that means practically: today Firehose is an excellent format and query
+lab at any scale, and lab shapes 1 and 3 above work now. Lab shape 2 works now
+for everything except the questions that need a fault to have happened.</p>
+
+</main>
+<footer class="page-footer">
+  <p><a href="index.html">Docs index</a> | <a href="student.html">Student Guide</a> | <a href="maintainer.html">Maintainer Guide</a> | <a href="../index.html">Open Firehose</a></p>
+  <p>Ohio University | Scripps College of Communications | J. Warren McClure School of Emerging Communication Technologies</p>
+</footer>
+</body>
+</html>
