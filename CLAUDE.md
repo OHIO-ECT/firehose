@@ -730,6 +730,29 @@ restored.
 that introduced it. Where a row's coverage lives somewhere else, say so in the
 Done row rather than shipping an empty file to satisfy the convention.
 
+### A record and the herring it settles are authored in the same commit
+
+The context registers (change calendar, maintenance windows, on-call roster,
+prior tickets) belong to the milestone that builds the red herrings, not to the
+milestone that builds the panes.
+
+**Why:** Decided 2026-08-15. They were scoped into milestone 2 alongside the
+clock, and that was wrong: every register exists to settle a herring, so built
+first they would disprove nothing and **solvability invariant 4 could not be
+checked at all**. The in-app Context tab and both guides already said milestone
+3, so the backlog was the thing out of step, not the tool.
+
+**How to apply:** Never author a context record speculatively. When a herring
+is written, the record that settles it is written in the same commit and the
+sweep asserts the pair. A herring whose disproof did not generate is an unfair
+herring and fails the sweep, which is only enforceable if the two are never
+separated in time.
+
+The same reasoning generalises: **a piece of evidence belongs to the milestone
+that creates the thing it is evidence for.** When a backlog row and the running
+tool disagree about when something lands, check which one is reasoning from the
+dependency before assuming the backlog is right.
+
 ### Measured, and left to disagree with the design
 
 The tier ladder measured over four seeds each is recorded in `TODO.md` under

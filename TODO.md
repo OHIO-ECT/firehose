@@ -68,11 +68,11 @@ Milestone 2 is next. Rows sort by Size, then by ID within a size.
 | --- | --- | --- | --- | --- |
 | D5 | S | `apps.json` registration | Deferred to M6 on purpose, per the house rule that an application is registered when it is ready to be seen. Slots alphabetically between DigSite and Hostbound as `{"name": "Firehose", "description": "Centralized Logging and Correlation", "path": "firehose/"}`. Registration is what turns on `scan.py`'s title check, which then asserts `<title>` is exactly `Firehose \| Interactive Zone @ ECT`; until then the scan reports "not registered in apps.json, title form not checked". | None |
 | D7 | S | Docs revision pass at the close of each milestone | The four pages are complete for milestone 1 and every section describing unbuilt work says so. Each later milestone has to walk the whole list rather than defaulting to `docs/` alone: the student guide's Not yet built section, the faculty guide's What is built today section, the trap catalogue's From column, the in-app Getting Started card, `README.md`, and the table of contents of any page that gains a heading. | G5, C1, A2 |
-| U5 | L | Milestone 2: `clock.js`, follow mode, and the context registers | The tier ladder and the virtualized panes already work at all five scales, so what M2 actually owes is the live half: `clock.js` as a read cursor over the immutable world, follow mode appending as simulated time advances, and the change calendar, maintenance windows, on-call roster and prior tickets that `inventory.js` will draw filler-first. Those registers were scoped for M2 but belong with the herrings they exist to settle, so the decision to make is whether they move to M3 wholesale. | G4 |
+| U5 | M | Milestone 2: `clock.js`, follow mode and live append | The tier ladder and the virtualized panes already work at all five scales, so what milestone 2 actually owes is the live half: `clock.js` as a read cursor over the immutable world, and follow mode appending as simulated time advances. Nightshift's formulation carries over and is the thing to hold on to: **generation is total and immutable, and the clock is a read cursor**, so a follow run at any speed presents a byte-identical stream at the same simulated minute and nothing about the world depends on frames. **The context registers were scoped here and moved to G5 on 2026-08-15.** Every register exists to settle a red herring, so built before the herrings they would disprove nothing and solvability invariant 4 could not be checked at all; authoring a record and the herring it settles in the same commit is the only arrangement that can be verified. The in-app Context tab and both guides already said milestone 3, so this brings the backlog into line with what the tool already tells students rather than the other way round. | G4 |
 | X4 | L | The performance harness, with measured numbers recorded | Generation time, a memory proxy from dictionary sizes and typed-array bytes, a cold query, a `count by host` and a `silence` sweep, all at Firehose tier, failing on regression. First measurements already taken by hand and recorded under Notes; what remains is turning them into an asserting harness rather than a table in a file. | U5 |
 | A2 | XL | Milestone 5: assignment mode and grading | `FHO-` already landed with **A1**, so what remains is `FH4-`, `#auth=`, the finding form and `report.js`. The form asks for root cause device, fault class from a fixed list, first occurrence in **stated** time, affected devices, and pinned evidence of which at least one line must come from a device other than the root cause, which is how the correlation requirement becomes a form constraint rather than a hope. Four scoreboard values, never collapsed into one, with over-claiming its own number. "The query you did not run" checks the student's work by **re-running what they typed at the moment they typed it**, not by comparing strings. Open question to raise: whether the hand-in is a paste, a file, or both. | G5, C1 |
 | C1 | XL | Milestone 4: the console | `src/fs.js` adapted from `bashquest/src/vfs.js`, a real tree generated per device from its role: `/var/log` with rotated `.1` and `.2.gz` siblings, and a readable `/etc/rsyslog.conf`, `/etc/rsyslog.d/*.conf`, `/etc/logrotate.d/*` and `/etc/chrony.conf`. Hostbound's filesystem is one file per host and will not stretch. `src/shell.js` takes DigSite's contract, where `exec()` returns `{lines, kind, meta}` and the UI owns all printing. `COMMANDS` is an **array of records**, not Hostbound's flat string list, which has already drifted out of sync with its own dispatcher. Terminal mechanics from Hostbound (off-screen input with a three-span visible line, longest-common-prefix completion, the two-buffer history, the paste handler) and Bashquest (Ctrl+C behind an `&& running` guard so it stays copy otherwise, Levenshtein nearest-command). `logger` wired end to end through the real transport pass is the single most persuasive demonstration in the tool. Exactly one unreachable device per environment, and the help card does not spoil it. Open question to raise: whether the console is credential-gated or open. | G5, T2 |
-| G5 | XL | Milestone 3: `faults.js`, `herrings.js`, and the solvability sweep | Thirteen infrastructure chains and five security ones, each as stages, events, affected set and evidence keys, plus the herring library with the specific record that settles each one. `replay.js`, the ideal-operator path, is built **first within this milestone**, because it is simultaneously the solvability proof, the grading key and the source of the after-action report's "the query you did not run" line. Nightshift's replay lessons transfer whole: a probe surfaces a chain when a majority of returned rows belong to it **or** its key is the top group of an aggregation; there is no monotonicity so no binary search; a truncated result counts as not surfaced; and the candidate cap is **reported**, because a capped search that found nothing is a different claim from an exhaustive one that found nothing. The sweep asserts all seven invariants over 300 seeds by 5 tiers by 3 families, driving the real JavaScript through `page.evaluate`, never a Python port. Invariants 3 and 5 do the heavy lifting. | T2 |
+| G5 | XL | Milestone 3: `faults.js`, `herrings.js`, and the solvability sweep | Thirteen infrastructure chains and five security ones, each as stages, events, affected set and evidence keys, plus the herring library with the specific record that settles each one. `replay.js`, the ideal-operator path, is built **first within this milestone**, because it is simultaneously the solvability proof, the grading key and the source of the after-action report's "the query you did not run" line. Nightshift's replay lessons transfer whole: a probe surfaces a chain when a majority of returned rows belong to it **or** its key is the top group of an aggregation; there is no monotonicity so no binary search; a truncated result counts as not surfaced; and the candidate cap is **reported**, because a capped search that found nothing is a different claim from an exhaustive one that found nothing. The sweep asserts all seven invariants over 300 seeds by 5 tiers by 3 families, driving the real JavaScript through `page.evaluate`, never a Python port. Invariants 3 and 5 do the heavy lifting. **Also owns the context registers**, moved here from U5 on 2026-08-15: the change calendar, maintenance windows, on-call roster and prior tickets behind the Context pane. Two rules govern them. They are drawn **filler first, before any claim is merged**, so filler draw count never depends on how many claims arrived and adding one herring type later cannot reshuffle every seeded calendar. And each herring's settling record is authored in the same commit as the herring itself, which is what makes invariant 4 checkable rather than aspirational: a herring whose disproof did not generate is an unfair herring and fails the sweep. | T2 |
 | T2 | XL | Milestone 3: `transport.js` for real | UDP loss, relay rewrite, clock skew, rate-limit suppression, format downgrade and delivery reordering, all on `STREAM.transport`, running last so turning realism up never reshapes a seeded world. The scaffolding is already in place: the projection is a separate array, the override lists are declared, `received()` is the single question every caller asks, `remapRows` already walks the projection, and `t_world.js` already asserts that clean and hostile transport produce a byte-identical truth. Every mechanism must be disprovable from evidence present in the world. Open question to raise at this milestone: how loud `transportIdx` hostile should be, since a world losing a third of its messages teaches the mechanism vividly and may cross into unfair. | U5 |
 
 ## Notes
@@ -135,36 +135,35 @@ which hit this.
 
 ## Suggested next steps
 
-Argued from dependency and payoff, never from difficulty.
+Argued from dependency and payoff, never from difficulty. Step 1 below was a
+question in the previous revision and is now settled: the context registers
+move to milestone 3.
 
-1. **Settle where the context registers live before starting M2.** `U5` scopes
-   the change calendar, maintenance windows, roster and tickets into milestone
-   2, but every one of them exists to settle a red herring, and the herrings
-   are milestone 3. Building them now means authoring records with nothing to
-   disprove; building them with `G5` means the record and the herring it
-   settles are written together, which is the only way invariant 4 can be
-   checked. The recommendation is to move them to M3 and let M2 be the live
-   clock and the performance harness, which is a smaller and much better
-   defined milestone.
+1. **`X4` before `U5`.** The performance numbers in Notes above were taken by
+   hand and are already the thing most likely to regress silently, because
+   `clock.js` adds per-tick work to a pane that is currently painted only on
+   demand. Turning the table into an asserting harness first means milestone 2
+   cannot quietly spend the 250 ms budget.
 
-2. **`X4` before `U5`, not after.** The performance numbers above were taken by
-   hand and are already the thing most likely to regress silently: `clock.js`
-   adds per-tick work to a pane that is currently painted only on demand.
-   Turning the table into an asserting harness first means M2 cannot quietly
-   cost the 250 ms budget.
+2. **Then `U5`, which is now a small milestone.** With the registers gone it is
+   the clock as a read cursor and follow mode appending against it, over a
+   tier ladder and a pair of virtualized panes that already work. That is a
+   much better defined piece of work than the version that also owed four
+   context registers with nothing yet to disprove.
 
 3. **Then `T2` and `G5` together, in that order, as one long milestone.** They
-   are separated in the backlog because they are separate files, but the
-   solvability sweep cannot assert invariant 5 until transport can actually
-   drop something, and transport cannot be tuned until there is a load-bearing
-   line to protect. Build `replay.js` first inside that milestone, before any
-   fault, because it is what tells you whether a fault you just wrote is
-   workable.
+   are separate files but not separable work: the solvability sweep cannot
+   assert invariant 5 until transport can actually drop something, and
+   transport cannot be tuned until there is a load-bearing line to protect.
+   Build `replay.js` first inside that milestone, before any fault, because it
+   is what tells you whether a fault you just wrote is workable. `G5` now also
+   carries the context registers, which is the point of the move: a herring
+   and the record that settles it get authored together.
 
-4. **Consider registering in `apps.json` earlier than M6.** The rule is that an
-   application is registered when it is ready to be seen, and the argument for
-   waiting was that the docs and the chrome were unbuilt. Both now exist, the
-   scan passes outright, and the app is a genuinely useful format-and-query lab
-   at every tier even with no fault library. Registering turns on the title
-   check and puts it on the portal; the counter-argument is that a student
-   finding it before milestone 3 meets a tool with no faults to find.
+4. **Consider registering in `apps.json` earlier than milestone 6.** The rule is
+   that an application is registered when it is ready to be seen, and the
+   argument for waiting was that the docs and the chrome were unbuilt. Both now
+   exist, the scan passes outright, and the app is a genuinely useful format
+   and query lab at every tier even with no fault library. Registering turns on
+   the title check and puts it on the portal; the counter-argument is that a
+   student finding it before milestone 3 meets a tool with no faults to find.
