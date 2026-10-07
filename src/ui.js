@@ -21,7 +21,7 @@
 (function (NS) {
   'use strict';
 
-  var model = NS.model, Q = NS.query, R = NS.render;
+  var model = NS.model, Q = NS.query, R = NS.render, BLD = NS.builder;
 
   var S = null;
 
@@ -35,6 +35,8 @@
 
   function init(w) {
     var first = !S;
+    // A builder left open would offer the previous world's hosts and values.
+    BLD.close();
     S = {
       w: w,
       res: null,
@@ -63,6 +65,7 @@
     if (q) q.value = '';
     var ds = $('fh-device-search');
     if (ds) ds.value = '';
+    $('fh-device-msg').textContent = '';
     $('fh-log-scroll').scrollTop = 0;
     $('fh-device-scroll').scrollTop = 0;
 
@@ -166,16 +169,23 @@
     $('fh-log-meta').textContent = meta;
   }
 
+  /*
+   * Filter the device list. Run when the filter text changes, not on every
+   * paint: the list pane repaints on each scroll event, and re-filtering
+   * thousands of devices per scroll tick was work for nothing. The grammar is in
+   * builder.js, beside the builder that writes it.
+   */
+  function setDeviceFilter(text) {
+    S.deviceFilter = text;
+    var r = BLD.matchDevices(S.w, text);
+    S.deviceList = r.list;
+    var msg = $('fh-device-msg');
+    msg.textContent = r.error ? r.error.msg + '. ' + r.error.hint : '';
+    $('fh-device-scroll').scrollTop = 0;
+    paintDevices();
+  }
+
   function paintDevices() {
-    var f = S.deviceFilter.toLowerCase();
-    S.deviceList = f
-      ? S.w.devices.filter(function (d) {
-        return d.host.toLowerCase().indexOf(f) >= 0
-          || d.role.indexOf(f) >= 0
-          || d.site.toLowerCase().indexOf(f) >= 0
-          || d.addr.indexOf(f) >= 0;
-      })
-      : S.w.devices;
     R.devices(S.w, S.deviceList, {
       scrollEl: $('fh-device-scroll'), spacerEl: $('fh-device-spacer'), rowsEl: $('fh-device-rows'),
       rowHeight: S.devRowHeight, selectedHost: S.selectedHost, now: S.now
@@ -336,13 +346,37 @@
       if (S.follow) scrollToEnd();
       return;
     }
+    if (action === 'build-query') { toggleBuilder('query'); return; }
+    if (action === 'build-devices') { toggleBuilder('devices'); return; }
     if (action === 'open-help') { NS.menu.modal('Query reference', R.helpCard()); return; }
     if (action === 'close-modal') { NS.menu.closeModal(); return; }
     if (action === 'new-environment') { NS.app.startEnvironment(NS.codes.randomCode()); return; }
   }
 
+  /*
+   * The filter builder, one per box. builder.js never calls back into this
+   * file by name; the apply callback handed to it here is the only way a
+   * choice made in the panel reaches the box, which keeps the dependency
+   * pointing one way.
+   */
+  function toggleBuilder(kind) {
+    var q = kind === 'query';
+    BLD.toggle({
+      kind: kind,
+      w: S.w,
+      opener: $(q ? 'fh-query-build' : 'fh-device-build'),
+      anchor: $(q ? 'fh-querybar' : 'fh-device-filterbox'),
+      input: $(q ? 'fh-query' : 'fh-device-search'),
+      apply: q
+        ? function (text, run) { $('fh-query').value = text; if (run) submitQuery(); }
+        : function (text) { $('fh-device-search').value = text; setDeviceFilter(text); }
+    });
+  }
+
   // ---- wiring -------------------------------------------------------------
   function wire() {
+    BLD.init();
+
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-action]');
       if (b) { handleAction(b.getAttribute('data-action')); return; }
@@ -414,9 +448,7 @@
     });
 
     $('fh-device-search').addEventListener('input', function (ev) {
-      S.deviceFilter = ev.target.value;
-      $('fh-device-scroll').scrollTop = 0;
-      paintDevices();
+      setDeviceFilter(ev.target.value);
     });
 
     $('fh-tabs').addEventListener('click', function (ev) {
@@ -441,6 +473,7 @@
   }
 
   function selectPane(name) {
+    BLD.close();
     S.pane = name;
     document.body.setAttribute('data-pane', name);
     var btns = $('fh-paneswitch').querySelectorAll('[data-pane]');

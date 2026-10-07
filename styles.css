@@ -36,6 +36,14 @@
   --fh-accent-2:  var(--green-dark);
   --fh-hover:     #eef2e2;
   --fh-sel:       #dfe9d4;
+  /* Accent as TEXT. Under the Elms on light; the plain accent on dark, where
+     the lighter second accent reads washed out. Older rules get the same
+     effect with a body.dark override each; new rules use this instead. */
+  --fh-accent-ink: var(--fh-accent-2);
+  /* Text ON an accent fill. White on light; near-black on dark, where white
+     on the lifted green is about 2:1. */
+  --fh-on-accent: var(--white);
+  --fh-shadow:    rgba(0, 0, 0, 0.2);
 
   /* State. Severity is the load-bearing one, and the eight levels are
      collapsed to four bands for colour: a student reads the word, not
@@ -69,6 +77,7 @@
   --fh-devices-w: minmax(220px, 1fr);
   --fh-collector-w: minmax(380px, 2.4fr);
   --fh-side-w: minmax(260px, 1.2fr);
+  --fh-builder-w: 460px;   /* read by builder.js when it places the panel */
 }
 
 /* ── Dark mode ───────────────────────────────────────────────
@@ -88,6 +97,9 @@ body.dark {
   --fh-accent-2:  #7fd9b6;
   --fh-hover:     #23292b;
   --fh-sel:       #24382f;
+  --fh-accent-ink: var(--fh-accent);
+  --fh-on-accent: #0b1a14;
+  --fh-shadow:    rgba(0, 0, 0, 0.55);
 
   --fh-sev-emerg:  #ff8a7e;
   --fh-sev-high:   #ff6b5e;
@@ -114,6 +126,7 @@ html.fh-hivis {
   --fh-fs: 17px;
   --fh-row-h: 30px;
   --fh-devrow-h: 44px;
+  --fh-builder-w: 600px;
 }
 html.fh-hivis body {
   --fh-ink: #000000;
@@ -313,21 +326,25 @@ body.dark .brand-text { color: var(--fh-accent); }
 }
 .fh-code-input:focus { outline: 2px solid var(--fh-accent); outline-offset: 1px; }
 
+/* Both colours come from tokens. A `body.dark .fh-btn` override used to set
+   the idle colour, and at its higher specificity it also beat :hover, so in
+   dark mode the label turned the same green as the fill and vanished. */
 .fh-btn {
   padding: 5px 13px; border-radius: 6px; cursor: pointer;
   border: 2px solid var(--fh-accent); background: transparent;
-  color: var(--fh-accent-2); font-weight: 600;
+  color: var(--fh-accent-ink); font-weight: 600;
 }
-body.dark .fh-btn { color: var(--fh-accent); }
-.fh-btn:hover { background: var(--fh-accent); color: var(--white); }
+.fh-btn:hover { background: var(--fh-accent); color: var(--fh-on-accent); }
 
 .fh-linkbtn {
   border: 1px solid transparent; background: transparent; cursor: pointer;
   color: var(--fh-ink-mute); padding: 1px 6px; border-radius: 4px; font-size: 0.9em;
 }
-.fh-linkbtn:hover { color: var(--fh-accent-2); border-color: var(--fh-line); }
-body.dark .fh-linkbtn:hover { color: var(--fh-accent); }
-.fh-linkbtn.on { color: var(--white); background: var(--fh-accent); border-color: var(--fh-accent); }
+/* .on is declared after :hover at the same specificity, so a hovered toggle
+   that is on keeps its fill colours. A dark :hover override used to outrank
+   it and painted the label the same green as the fill. */
+.fh-linkbtn:hover { color: var(--fh-accent-ink); border-color: var(--fh-line); }
+.fh-linkbtn.on { color: var(--fh-on-accent); background: var(--fh-accent); border-color: var(--fh-accent); }
 
 /* ── Panes ───────────────────────────────────────────────────── */
 .fh-main {
@@ -352,12 +369,19 @@ body.dark .fh-pane-title { color: var(--fh-accent); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Device pane ─────────────────────────────────────────────── */
-.fh-device-filter { flex: 0 0 auto; padding: 5px 7px; border-bottom: 1px solid var(--fh-line); }
+.fh-device-filterbox { flex: 0 0 auto; }
+.fh-device-filter { display: flex; align-items: center; gap: 6px;
+  padding: 5px 7px; border-bottom: 1px solid var(--fh-line); }
 .fh-device-input {
-  width: 100%; padding: 4px 7px; border-radius: 5px;
+  flex: 1 1 auto; min-width: 0; padding: 4px 7px; border-radius: 5px;
   border: 1px solid var(--fh-line); background: var(--fh-panel-2); color: var(--fh-ink);
 }
 .fh-device-input:focus { outline: 2px solid var(--fh-accent); outline-offset: 1px; }
+/* A device filter term that could not be read. The list keeps filtering on
+   the terms that could, so this explains rather than blanks the pane. */
+.fh-device-msg { padding: 3px 9px; font-size: 0.82em; color: var(--fh-bad);
+  background: var(--fh-error-bg); border-bottom: 1px solid var(--fh-line); }
+.fh-device-msg:empty { display: none; }
 .fh-device-scroll { flex: 1 1 auto; overflow-y: auto; position: relative; min-height: 0; }
 .fh-device-spacer { position: absolute; top: 0; left: 0; width: 1px; }
 .fh-device-rows { position: absolute; top: 0; left: 0; right: 0; }
@@ -395,11 +419,77 @@ body.dark .fh-pane-title { color: var(--fh-accent); }
 .fh-query-msg.err { color: var(--fh-bad); padding: 4px 9px; }
 .fh-fixbtn {
   margin-left: 6px; padding: 1px 7px; border-radius: 4px; cursor: pointer;
-  border: 1px solid var(--fh-accent); background: transparent; color: var(--fh-accent-2);
+  border: 1px solid var(--fh-accent); background: transparent; color: var(--fh-accent-ink);
   font-family: var(--fh-mono); font-size: 0.95em;
 }
-body.dark .fh-fixbtn { color: var(--fh-accent); }
-.fh-fixbtn:hover { background: var(--fh-accent); color: var(--white); }
+.fh-fixbtn:hover { background: var(--fh-accent); color: var(--fh-on-accent); }
+
+/* ── Filter builder ──────────────────────────────────────────
+   The Builder button sits beside each filter box, quieter than Run so the
+   box and its action still lead. The panel is the drawer's family: a light
+   surface, a 2px green border, a body-level fixed element placed under
+   the box by builder.js. It writes text into the box and nothing else, so
+   the preview block shows the whole box exactly as it will read. */
+.fh-build-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--fh-line); background: var(--fh-panel-2);
+  color: var(--fh-ink-mute); font-weight: 600;
+}
+.fh-build-btn:hover, .fh-build-btn.is-open { border-color: var(--fh-accent); color: var(--fh-accent-ink); }
+.fh-build-btn.is-open { background: var(--fh-sel); }
+
+.fh-builder {
+  position: fixed; z-index: 105;
+  background: var(--fh-panel); color: var(--fh-ink);
+  border: 2px solid var(--fh-accent); border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px var(--fh-shadow);
+  overflow-y: auto;
+}
+.fh-build-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 9px; }
+.fh-build-title { font-weight: bold; color: var(--fh-accent-ink); }
+.fh-build-sub { color: var(--fh-ink-mute); font-size: 0.85em; }
+
+.fh-build-row { display: grid; grid-template-columns: 70px minmax(0, 1fr);
+  gap: 8px; align-items: center; margin: 0 0 6px; }
+.fh-build-label { color: var(--fh-ink-mute); font-size: 0.88em; }
+.fh-build-ctl {
+  width: 100%; min-width: 0; padding: 4px 7px; border-radius: 5px;
+  border: 1px solid var(--fh-line); background: var(--fh-panel-2); color: var(--fh-ink);
+  font-family: var(--fh-mono); font-size: inherit;
+}
+.fh-build-ctl:focus { outline: 2px solid var(--fh-accent); outline-offset: 1px; }
+.fh-build-ctl:disabled { opacity: 0.7; }
+/* The dropdown list is drawn by the browser; giving the options the panel's
+   colours keeps it from opening white on a dark page. */
+.fh-build-ctl option, .fh-build-ctl optgroup { background: var(--fh-panel); color: var(--fh-ink); }
+.fh-build-valbox { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fh-build-num, .fh-build-time { flex: 0 0 auto; width: 92px; }
+.fh-build-unit { flex: 1 1 auto; }
+.fh-build-and { color: var(--fh-ink-mute); font-size: 0.88em; }
+
+.fh-build-out {
+  display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 3px 8px;
+  margin: 10px 0 7px; padding: 7px 9px; border-radius: 4px;
+  background: var(--fh-panel-2); border-left: 3px solid var(--fh-accent);
+}
+.fh-build-k { color: var(--fh-ink-mute); font-size: 0.85em; }
+.fh-build-term, .fh-build-result { font-family: var(--fh-mono); font-size: 0.92em;
+  white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.2em; }
+.fh-build-term { font-weight: 600; color: var(--fh-accent-ink); }
+.fh-build-term.is-empty { color: var(--fh-ink-mute); font-weight: normal; font-style: italic; }
+.fh-build-note { margin: 0 0 9px; color: var(--fh-ink-mute); font-size: 0.86em; line-height: 1.35; }
+.fh-build-note:empty { display: none; }
+.fh-build-note.is-bad { color: var(--fh-bad); }
+
+.fh-build-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.fh-build-actions .fh-linkbtn { margin-right: auto; }
+/* A disabled Add must not light up under the pointer, so :hover is named too. */
+.fh-builder .fh-btn:disabled,
+.fh-builder .fh-btn:disabled:hover {
+  background: transparent; color: var(--fh-ink-mute); border-color: var(--fh-line); cursor: not-allowed;
+}
 
 /* ── Collector pane ──────────────────────────────────────────── */
 /* The spacer is a one-pixel strut whose HEIGHT is the full virtual list, so

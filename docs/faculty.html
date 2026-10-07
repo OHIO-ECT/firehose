@@ -332,6 +332,13 @@ context registers.</p>
 <p>What that means practically: today Firehose is an excellent format and query
 lab at any scale, and lab shapes 1 and 3 above work now. Lab shape 2 works now
 for everything except the questions that need a fault to have happened.</p>
+<p>The query bar and the device list each carry a <strong>Builder</strong>: a
+dropdown helper that picks a field, an operator and a value from what exists in
+the environment and writes the resulting term into the box. It writes text and
+never filters by itself, so a student who leans on it is still shown the syntax
+every time, and anything it builds can be typed by hand. If a lab is meant to
+test writing queries unaided, say so in the instructions; nothing in the tool
+disables it.</p>
 
 </main>
 <footer class="page-footer">

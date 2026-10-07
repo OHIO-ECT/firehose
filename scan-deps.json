@@ -10,7 +10,8 @@
   "baseline":   ["model", "names"],
   "world":      ["model", "rng", "codes", "inventory", "baseline", "transport", "eventindex"],
   "render":     ["model", "query"],
-  "ui":         ["model", "query", "render"],
+  "builder":    ["model", "query", "eventindex", "render"],
+  "ui":         ["model", "query", "render", "builder"],
   "menu":       ["model", "codes", "render"],
   "app":        ["codes", "world", "ui", "menu"]
 }

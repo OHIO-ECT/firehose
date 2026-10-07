@@ -70,7 +70,20 @@ quiet greys out on its own without anything having to notice:</p>
 </ul>
 <p>Click a device to filter the collector to it. Click it again to clear the
 filter. Hover for its site, transport, and where it forwards to. The box at the
-top filters the list itself by hostname, role, site or address.</p>
+top filters the list itself. A plain word matches the hostname, role, site or
+address. A <code>field=value</code> term narrows on one attribute, and every
+term in the box has to match:</p>
+<pre>role=web site=ath
+status!="in service"
+addr=10.14.32.0/19 vendor=cisco</pre>
+<p>The fields are <code>host</code>, <code>role</code>, <code>site</code>,
+<code>addr</code>, <code>vendor</code>, <code>status</code>, <code>fmt</code>
+and <code>transport</code>, with the same four operators as the query bar:
+<code>=</code>, <code>!=</code>, <code>~</code> and <code>!~</code>. Each site
+is one <code>/19</code>, so an address prefix picks out a whole site.
+<strong>Builder</strong> beside the box writes these terms for you from
+dropdowns that list only what exists in this environment, with how many devices
+carry each value.</p>
 
 <h3 id="collector-pane">Collector</h3>
 <p>The received stream, and where the work happens. Two views, toggled with the
@@ -166,6 +179,16 @@ side.</p>
 KQL, Elastic or <code>journalctl</code> without teaching syntax that will date.
 Press <strong>help</strong> above the query bar for the same reference in the
 app, with runnable examples.</p>
+<p><strong>Builder</strong>, beside the query bar, is the way in when you know
+what you want but not how to write it. Pick a field, an operator and a value,
+or a time window, and it shows you the exact term and the whole query as it
+will read before you add it. It only ever writes text into the box, so
+everything it does is something you can see, edit and type yourself next time.
+It puts a filter ahead of any <code>|</code>, replaces a time window rather
+than adding a second, and will not offer a term that would not run. The value
+lists show how many messages carry each value across the whole environment (for
+role, site and format, how many devices), so they double as a first look at
+what is there.</p>
 
 <h3 id="bare-text">Bare text greps</h3>
 <p>A query with no operators is a case-insensitive search across the host, the

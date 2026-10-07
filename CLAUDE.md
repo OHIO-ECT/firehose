@@ -163,7 +163,8 @@ most likely to break.
 - **Never an em dash or an en dash**, anywhere, including commit messages.
 - **No ellipsis on a label.**
 - **Attribution is Ohio University, ECT Dept.**
-- **`w:\tools\firehose` is a public docroot.** Scratch lives in `w:\tools\fhdev`.
+- **`w:\tools\firehose` is a public docroot.** The kept harnesses live in its
+  `testing/`; scratch lives in `w:\tools\fhdev`.
 - **Do not commit and never push.** `git-go.bat` is the user's to run.
 
 ### Rejected, do not reintroduce
@@ -278,7 +279,7 @@ the mode chars, so a code fully pins its world and the caveat never arises.
 seven seed characters, so toggling hints leaves the world byte-identical.
 `transportIdx` changes only the projection, which runs last on its own stream,
 so it leaves the truth byte-identical too. Both facts are asserted in
-`fhdev/t_world.js`.
+`testing/t_world.js`.
 
 ### Solvability invariants
 
@@ -424,6 +425,18 @@ can drift. Targeted `body.dark .thing` overrides are a last resort; ENE has
 about 16 across 4,300 lines and almost all are SVG fill or stroke. If you are
 writing the seventeenth, the value wants to be a token.
 
+Two such tokens exist now: `--fh-accent-ink` (the accent used as text) and
+`--fh-on-accent` (text on an accent fill). `.fh-btn` moved onto them on
+2026-10-06 because its `body.dark .fh-btn` override also outranked
+`.fh-btn:hover`, so in dark mode a hovered Run, New or Add turned its label the
+same green as its fill and the label vanished. The same trap hid the query
+error's fix button and an `.on` toggle such as follow; both moved onto the
+tokens the same day, on request. A dark override written to recolour a
+control's idle state will outrank its `:hover` too, which is the reason to
+reach for a token instead. Measured after: 7.9:1 on every dark hover that
+had been 1.0:1, and the dark `.on` toggle went from 2.3:1 to 7.9:1 because
+`--fh-on-accent` replaced white on the lifted green.
+
 ### The hamburger drawer is ENE's, and its submenus pop out to the left
 
 The main menu is a body-level `.dropdown-drawer` positioned against the
@@ -518,6 +531,62 @@ Firehose deliberately does **not** use `iz.css`'s `.ect-nav-menu`, which is a
 dark green panel of links. The shared sheet is still linked for the brand
 palette. Do not reintroduce the link-panel styling on this menu.
 
+### The filter builder writes text; it never filters
+
+Each filter box (the device list and the query bar) has a **Builder** button
+that opens one shared panel, `src/builder.js`: pick a field, an operator and a
+value, or a time window, and Add writes the term into the box. The box is the
+only thing that filters. The panel shows the term and the whole box as it will
+read before anything is added.
+
+**Why:** User instruction, 2026-10-06: "the filter options in different panes
+need a filter builder dropdown helper". Writing text rather than holding a
+hidden filter state is what keeps a helper from undoing the tool's purpose: the
+query language is the transferable skill, and a builder that filtered on its
+own would teach clicking instead. Writing the syntax teaches it by example
+every time it is used.
+
+**How to apply:**
+
+- **Never give the builder state of its own that filters.** Anything it can do
+  must be expressible in the box, so a new builder field needs grammar first.
+- **A term goes ahead of the first top-level pipe**, found with the real
+  tokenizer so a pipe inside quotes or a regex is not mistaken for one.
+  Appended, `| count by host` plus a host becomes a second group-by field.
+- **A time window or clock replaces the one already in the box.** The parser
+  keeps whichever it read last, so a second window would silently win while
+  the box read as two.
+- **Nothing is offered that will not run.** The term alone must parse, and a
+  regex and an address are checked the way the engine checks them at run
+  time, because the parser only tokenizes both. `t_builder.js` asserts the
+  panel and the engine agree.
+- **Value lists come from the world**, with counts from the inverted index
+  (one subtraction each): only facilities and apps actually present, but all
+  eight severities, zeros included, because the ladder is the lesson. Counts
+  for role, site and format are devices and say so.
+- **The device box grew a grammar to have something to write.** Bare words
+  match hostname, role, site or address exactly as the box always did (the
+  harness compares against the old filter), and `field=value` narrows on one
+  of eight fields, all terms ANDed, with no `or` and no brackets: the query bar
+  is where the language lives. A term the box cannot read is skipped and
+  explained under the box rather than allowed to empty the list.
+- **No `state=quiet` device field, on purpose.** It would answer the question
+  `silence` exists to teach. `status` (in service, lab, decommissioned) is
+  inventory, and is exactly the record that settles a benign quiet device.
+- **The panel is a body-level fixed sibling, like the drawer**, for the
+  drawer's reason: inside a pane it would be clipped by the pane's overflow.
+  It hangs under the box (and the device box's error line), opens upwards
+  when there is more room above, and closes on an outside click, Escape, a
+  resize, a pane switch or a new environment. Its width is the
+  `--fh-builder-w` token, which High Visibility widens.
+- **It never reaches up.** `builder.js` loads before `ui.js` and gets back into
+  the application only through the `apply(text, run)` callback `ui.js` hands
+  it. Its buttons carry `data-build`, not `data-action`, so the document-level
+  dispatcher never sees them; the same reason the drawer uses `data-act`.
+- **Option text is padded with no-break spaces.** A browser collapses runs of
+  ordinary spaces inside an `<option>`, which ran the field name into its
+  description; padded, the mono font lines the columns up.
+
 ### The About box is DigSite's, and Getting Started shows once on first use
 
 The About box follows DigSite's shape: the app name as a heading, one bold
@@ -583,7 +652,7 @@ and `boot()` opens with a DOM guard that returns when the app shell is absent.
 DOM guard instead, which is what makes `jsrun.py` work.
 
 **How to apply:** Keep both. The first satisfies the standard and the scan; the
-second is what lets `fhdev/jsrun.py` load the real shipped sources into a blank
+second is what lets `testing/jsrun.py` load the real shipped sources into a blank
 headless page with no DOM at all and drive the generator directly. That is the
 single most valuable structural affordance in the family and it costs one line.
 
@@ -614,26 +683,31 @@ versus projection split has to exist before anything reads through it.
 
 ## 6. Verification
 
-Harnesses live in `w:\tools\fhdev`, never in the application directory.
+Harnesses live in the repo's `testing/` and drive the app they sit in, so a
+scratch copy tests itself. Scratch, and the screenshot, go in `w:\tools\fhdev`.
 
 - `python scan.py firehose` from `w:\tools` before anything ships.
-- `fhdev/jsrun.py` loads the shipped `src/*.js` into a blank headless page and
+- `testing/jsrun.py` loads the shipped `src/*.js` into a blank headless page and
   evaluates a `t_*.js` script against them, so the tests exercise the actual
   shipped code rather than a port of it.
-- `fhdev/shot.py` loads `index.html` over `file://`, runs a scripted
-  interaction, writes `fhshot.png`, and prints console errors. **Then read the
+- `testing/shot.py` loads `index.html` over `file://`, runs a scripted
+  interaction, writes `fhshot.png` to `w:\tools\fhdev`, and prints console errors. **Then read the
   PNG.** Do not ask the user for a screenshot of something that can be rendered.
 
-### Harnesses live in fhdev, not in a testing/ directory
+### Harnesses live in testing/, scratch in fhdev
 
-**Why:** User decision, 2026-08-15, when asked to resolve the tension between
-`w:\tools\CLAUDE.md:226`, which lists `testing/` inside the app directory, and
-`w:\tools\CLAUDE.md:606-608` and `:724-731`, which say all three harness types
-live in the sibling `<xx>dev` and never in the application directory. Nightshift,
-the closest sibling, has no `testing/` at all.
+**Why:** User decision, 2026-10-07: the kept test tools go into each app's
+repo, so they are versioned and committed with the code they test. It
+replaces the decision of 2026-08-15, which kept every harness in the sibling
+`w:\tools\fhdev` and published nothing test-related. `w:\tools\CLAUDE.md` was
+changed to match the same day, and ENE, Inflight, Subnetris, and Nightshift
+keep theirs the same way.
 
-**How to apply:** Name a harness after the `TODO.md` row that introduced it.
-Nothing test-related is published on the docroot.
+**How to apply:** Name a harness after the `TODO.md` row that introduced it,
+and put it in `testing/` in the same commit as the code it tests. Everything
+there is public, so it carries nothing that is not already public in `src/`.
+Scratch and run output, the screenshot included, go in `w:\tools\fhdev`,
+never in the docroot.
 
 ---
 

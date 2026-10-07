@@ -13,7 +13,7 @@
  * scan.py checks.
  *
  * boot() then opens with a DOM guard. The engine is loadable on its own, by
- * fhdev/jsrun.py and by anything else that wants to generate a world without a
+ * testing/jsrun.py and by anything else that wants to generate a world without a
  * page, so it bails rather than throwing when the application shell is absent.
  * That is the affordance that lets every harness drive the SHIPPED code
  * instead of a copy of it, and it is the single most valuable structural

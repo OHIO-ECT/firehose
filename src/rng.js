@@ -118,7 +118,7 @@
    * Hints and transport realism are deliberately NOT mixed in. Toggling hints
    * changes nothing about the world, and transport realism changes only the
    * projection, which runs last on its own stream. Both leave the truth
-   * byte-identical, and fhdev/t_world.js asserts it.
+   * byte-identical, and testing/t_world.js asserts it.
    *
    * The three imul-xorshift rounds after the XOR are avalanche: without them,
    * adjacent scale indices produce seeds that differ in a handful of high bits

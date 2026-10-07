@@ -1,0 +1,5 @@
+# Running the harness in testing/ can leave Python bytecode behind, and this
+# directory is the public docroot.
+__pycache__/
+# Scratch is `_`-prefixed and belongs in the sibling dev folder, never here.
+_*

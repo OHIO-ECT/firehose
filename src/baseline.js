@@ -99,7 +99,7 @@
      * One total, shared out by role weight, so tuning eventsPerDeviceHour
      * moves the whole estate coherently instead of one role at a time. The
      * tier table's figure is the DESIGN figure; what actually lands is
-     * measured by fhdev/t_scale.js and recorded beside it.
+     * measured by testing/t_scale.js and recorded beside it.
      */
     var hours = tier.windowHours;
     var total = Math.round(devices.length * hours * tier.eventsPerDeviceHour);

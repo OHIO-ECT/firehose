@@ -102,7 +102,7 @@ the boot hash, `hashchange`, the toolbar code box and the menu Load prompt.
 
 | File | What it is |
 | --- | --- |
-| [`index.html`](index.html) | Shell: one toolbar (brand and scale left, window readout centre, tools and hamburger right), three panes (devices, collector, side), the narrow-viewport pane switcher, one modal, then the ordered `<script>` tags. There is no ECT header band; see CLAUDE.md for why. |
+| [`index.html`](index.html) | Shell: one toolbar (brand and scale left, window readout centre, tools and hamburger right), three panes (devices, collector, side), a Builder button beside each filter box, the narrow-viewport pane switcher, the one filter builder panel both buttons share, one modal, then the ordered `<script>` tags. There is no ECT header band; see CLAUDE.md for why. |
 | [`styles.css`](styles.css) | Console aesthetic: monospace collector pane, dense device rows. One `:root` token block, one `body.dark` block re-declaring the same properties and nothing else, breakpoints re-declaring tokens rather than restating layout. Light / Dark / Auto plus High-Visibility. |
 | [`CLAUDE.md`](CLAUDE.md) | Design document and durable context. Read it before changing anything. |
 | [`TODO.md`](TODO.md) | Backlog, Done first, sorted by size S to XL. |
@@ -118,7 +118,8 @@ the boot hash, `hashchange`, the toolbar code box and the menu Load prompt.
 | `src/transport.js` | The truth-to-collector projection. A documented passthrough in milestone 1; the header states in full what it will model and the invariant it may never break. |
 | `src/world.js` | The pipeline that runs every pass in order, and `remapRows`. The pass discipline is documented at the top of this file. |
 | `src/render.js` | Pure rendering. Both virtualized panes, the decoded detail view, the zero-result diagnostic, and the help card. Holds no state and binds no handlers. |
-| `src/ui.js` | Every handler and all interaction state: the query path, history, tab completion, selection, follow mode, the tabs and the pane switcher. |
+| `src/builder.js` | The filter builder and the device filter grammar. The panel picks a field, an operator and a value from what exists in this world (with counts from the index), then **writes the term into the box as text** and never filters by itself: ahead of any pipe in a query, replacing an existing window or clock rather than adding a second, quoted only where the tokenizer needs it, and checked to parse and compile before Add is offered. `DEVICE_FIELDS` is the device box's grammar (bare words as before, plus `field=value` on host, role, site, addr, vendor, status, fmt and transport), read by the matcher, the panel and the error line alike. Loads before `ui.js` and reaches back only through the `apply` callback it is handed. |
+| `src/ui.js` | Every handler and all interaction state: the query path, history, tab completion, selection, follow mode, the device filter, the tabs and the pane switcher. Opens the builder with a callback that writes into the right box. |
 | `src/menu.js` | Hamburger, theme cycle, high-visibility, the Firefox reset, the shared modal, Getting Started and About. |
 | `src/app.js` | Boot order, hash wiring, `startEnvironment`, and both guards. |
 | `images/` | `ducky-small-canvas-clear-firehose.png` is the favicon and the toolbar brand mark. Not yet supplied; see TODO. |
@@ -132,14 +133,15 @@ why the script order in `index.html` is also the dependency order and why
 `faults.js` and `herrings.js` (milestone 3), `clock.js` and a fuller
 `inventory.js` (milestone 2), `replay.js` and `report.js` (milestones 3 and 5),
 `fs.js` and `shell.js` (milestone 4). The intended load order is the one in
-`fhdev/jsrun.py`, so a new module is inserted rather than appended.
+`testing/jsrun.py`, so a new module is inserted rather than appended.
 
 ## Conventions
 
 - **No build, no server, no external resources.** No CDN, no fonts, no
   libraries. Verified by `python scan.py firehose` from `w:\tools`.
 - **Public docroot.** This directory is served publicly. Never leave scratch
-  files here; scratch and every harness live in `w:\tools\fhdev\`.
+  files here; scratch lives in `w:\tools\fhdev\`. The kept harnesses are the
+  exception, in `testing/`.
 - **Truth and projection are two different arrays.** `world.truth` is what the
   devices produced; `world.collector` is what the collector received. The shell
   reads the first and the collector pane reads the second, and the transport
@@ -179,17 +181,18 @@ why the script order in `index.html` is also the dependency order and why
 
 ## Verification
 
-Quality gates are scripts, run by hand. Everything lives in `w:\tools\fhdev\`,
-never in this directory.
+Quality gates are scripts, run by hand. The kept harnesses live in `testing/`;
+scratch goes in `w:\tools\fhdev\`, never in this directory.
 
 ```sh
 python scan.py firehose          # from w:\tools
 ```
 
 ```sh
-python jsrun.py t_format.js      # from w:\tools\fhdev
+python jsrun.py t_format.js      # from testing/
 python jsrun.py t_query.js
 python jsrun.py t_world.js
+python jsrun.py t_builder.js
 python shot.py FH1-3400000AA query:"severity<=err | count by host"
 ```
 
@@ -198,7 +201,7 @@ evaluates a harness against them, so every test drives production code rather
 than a copy of it. That works because `app.js` carries a DOM guard alongside
 the `__skipAppInit` boot guard: the modules load cleanly with no application
 shell present. A harness returns `{fails: [...]}` and sets the process exit
-code, so the three can be chained.
+code, so the four can be chained.
 
 `shot.py` writes `fhshot.png`. **Read the PNG** and check the layout rather
 than asking for a screenshot of something that can be rendered.

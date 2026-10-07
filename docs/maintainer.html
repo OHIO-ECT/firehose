@@ -336,14 +336,16 @@ produced none and <code>silence</code> would have pointed straight at the
 answer.</p>
 
 <h2 id="verification">Verification</h2>
-<p>Quality gates are scripts, run by hand. Everything lives in
-<code>w:\tools\fhdev</code>, never in the application directory, because the
-application directory is a public docroot.</p>
+<p>Quality gates are scripts, run by hand. The kept harnesses live in the
+repo's <code>testing/</code> and drive the app they sit in. Scratch, and the
+screenshot, go in <code>w:\tools\fhdev</code>, never in the application
+directory, because the application directory is a public docroot.</p>
 
 <h3 id="jsrun">jsrun.py and the two guards</h3>
 <pre>python jsrun.py t_format.js
 python jsrun.py t_query.js
-python jsrun.py t_world.js</pre>
+python jsrun.py t_world.js
+python jsrun.py t_builder.js</pre>
 <p><code>jsrun.py</code> loads the <strong>shipped</strong> <code>src/*.js</code>
 into a blank headless page and evaluates a harness against them, so every test
 drives production code rather than a copy of it. A harness returns

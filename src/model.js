@@ -197,7 +197,7 @@
    * keeps the event totals inside the bands the build prompt names.
    *
    * These are the DESIGN figures. Measured medians go beside them in
-   * CLAUDE.md once fhdev/t_scale.js and t_perf.js exist, and the design
+   * CLAUDE.md once testing/t_scale.js and t_perf.js exist, and the design
    * figures are not quietly edited to match. Nightshift's aspirational
    * alerts-per-hour column was never met and saying so was worth more than
    * moving the number.
@@ -598,7 +598,7 @@
   /*
    * One per format, taking a row index and returning the exact bytes that
    * device put on the wire. These are the most testable surface in the project
-   * and fhdev/t_format.js drives them directly, with no world and no page.
+   * and testing/t_format.js drives them directly, with no world and no page.
    *
    * `offsetMin` comes from the device's site. A device in another timezone
    * emitting RFC 3164 is indistinguishable from one an hour out of sync, which

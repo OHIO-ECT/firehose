@@ -68,9 +68,20 @@
         <span class="fh-pane-title">Devices</span>
         <span class="fh-pane-meta" id="fh-device-meta"></span>
       </div>
-      <div class="fh-device-filter">
-        <input id="fh-device-search" class="fh-device-input" spellcheck="false" autocomplete="off"
-               placeholder="filter devices" aria-label="Filter the device list">
+      <!-- Bare words match hostname, role, site or address; field=value
+           narrows. Builder writes those terms from dropdowns into this same
+           box, so the box is always what filters. The wrapper is what the
+           builder hangs below, so it never covers the error line. -->
+      <div class="fh-device-filterbox" id="fh-device-filterbox">
+        <div class="fh-device-filter">
+          <input id="fh-device-search" class="fh-device-input" spellcheck="false" autocomplete="off"
+                 placeholder="filter devices" aria-label="Filter the device list"
+                 title="Words match a hostname, role, site or address. field=value narrows: host, role, site, addr, vendor, status, fmt, transport.">
+          <button type="button" class="fh-build-btn" id="fh-device-build" data-action="build-devices"
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="fh-builder"
+                  title="Build a device filter from dropdowns">Builder <span aria-hidden="true">&#9662;</span></button>
+        </div>
+        <div class="fh-device-msg" id="fh-device-msg" role="status"></div>
       </div>
       <div class="fh-device-scroll" id="fh-device-scroll" tabindex="0">
         <div class="fh-device-spacer" id="fh-device-spacer"></div>
@@ -96,6 +107,9 @@
         <input id="fh-query" class="fh-query-input" spellcheck="false"
                placeholder="severity&lt;=err last 30m | count by host | sort desc"
                aria-label="Query expression">
+        <button type="button" class="fh-build-btn" id="fh-query-build" data-action="build-query"
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="fh-builder"
+                title="Build a filter term from dropdowns and add it to the query">Builder <span aria-hidden="true">&#9662;</span></button>
         <button type="submit" class="fh-btn" id="fh-run">Run</button>
       </form>
       <div class="fh-query-msg" id="fh-query-msg"></div>
@@ -136,6 +150,12 @@
        clipped by the header and from inheriting its stacking context. -->
   <nav id="fh-menu" class="dropdown-drawer" role="menu" aria-label="Menu" hidden></nav>
 
+  <!-- The filter builder, shared by the device box and the query bar. A
+       body-level sibling for the drawer's reason: inside a pane it would be
+       clipped by the pane's own overflow. Its contents are drawn by
+       src/builder.js each time it opens. -->
+  <div id="fh-builder" class="fh-builder" role="dialog" aria-label="Build a filter" hidden></div>
+
   <!-- One modal, used for help, docs, about and the first-run card. -->
   <div class="fh-modal" id="fh-modal" hidden>
     <div class="fh-modal-card" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">
@@ -159,6 +179,7 @@
   <script src="src/transport.js"></script>
   <script src="src/world.js"></script>
   <script src="src/render.js"></script>
+  <script src="src/builder.js"></script>
   <script src="src/ui.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/app.js"></script>
