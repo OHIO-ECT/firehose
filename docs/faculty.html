@@ -11,7 +11,7 @@
 <header class="page-header">
   <a class="back-link" href="index.html">&larr; Docs index</a>
   <h1>Faculty Guide</h1>
-  <p class="subtitle">Assigning with a code, what each setting changes, the scale ladder with measured numbers, the formats as reference, and three lab shapes that work.</p>
+  <p class="subtitle">Assigning with a code, what each setting changes, the tier ladder with measured numbers, the formats as reference, and three lab shapes that work.</p>
 </header>
 <nav class="toc" aria-label="Table of contents">
   <details open>
@@ -22,11 +22,11 @@
       <li class="toc-sub"><a href="#posting-a-code">Posting a code</a></li>
       <li class="toc-sub"><a href="#what-a-code-pins">What a code does and does not pin</a></li>
       <li><a href="#settings">The settings</a></li>
-      <li class="toc-sub"><a href="#scale">Scale</a></li>
+      <li class="toc-sub"><a href="#tier">Tier</a></li>
       <li class="toc-sub"><a href="#family-and-count">Fault family and count</a></li>
       <li class="toc-sub"><a href="#transport-realism">Transport realism</a></li>
       <li class="toc-sub"><a href="#hints">Hints</a></li>
-      <li><a href="#the-scale-ladder">The scale ladder, measured</a></li>
+      <li><a href="#the-tier-ladder">The tier ladder, measured</a></li>
       <li class="toc-divider"><a href="#format-reference">Format reference</a></li>
       <li class="toc-sub"><a href="#pri-reference">PRI, facilities, severities</a></li>
       <li class="toc-sub"><a href="#wire-formats">The three wire formats</a></li>
@@ -69,13 +69,15 @@ problem at exactly the same difficulty. Nobody can hand over an answer, and you
 do not have to author anything.</p>
 <p>Resolving an <code>FHO-</code> code mints a fresh <code>FH1-</code> code and
 puts it in the address bar, so a student's own reloads reproduce <em>their</em>
-environment. Only re-entering the <code>FHO-</code> code rolls a new one. Ask
+environment, and a reload then offers to resume their queries and place, kept
+in that browser only. Only re-entering the <code>FHO-</code> code rolls a new
+one. Ask
 students to submit their <code>FH1-</code> code with their work: it lets you
 open exactly what they were looking at.</p>
 <p>Use <code>FH1-</code> when you want everyone on the same thing: a worked
 example on the projector, a make-up exam, or a bug report.</p>
-<p>To produce a code, open the app, set the scale from
-<strong>&#9776; &rarr; Scale</strong>, then
+<p>To produce a code, open the app, set the tier from
+<strong>&#9776; &rarr; Tier</strong>, then
 <strong>&#9776; &rarr; Share This Environment</strong>. The card gives you both
 the code and a full URL.</p>
 
@@ -83,7 +85,7 @@ the code and a full URL.</p>
 <p>A code fully determines its environment. This is a stronger guarantee than it
 sounds, and it is worth knowing which settings are inside it:</p>
 <ul>
-  <li><strong>Scale, fault family and fault count are mixed into the seed</strong>
+  <li><strong>Tier, fault family and fault count are mixed into the seed</strong>
     before anything is generated, because all three change the shape of the
     world. Change any of them and it is a different environment.</li>
   <li><strong>Hints and transport realism are not.</strong> They change what is
@@ -91,13 +93,13 @@ sounds, and it is worth knowing which settings are inside it:</p>
     the underlying environment is byte-identical.</li>
 </ul>
 <p>A code minted by a future version that adds a setting will <em>refuse to
-load</em> rather than quietly open at the wrong scale. If a student reports a
+load</em> rather than quietly open at the wrong tier. If a student reports a
 code that will not open, that is the check firing and the fix is a current
 code, not a workaround.</p>
 
 <h2 id="settings">The settings</h2>
 
-<h3 id="scale">Scale</h3>
+<h3 id="tier">Tier</h3>
 <p>The single biggest lever, and the one to choose first. It sets how many
 devices exist and therefore how many messages there are, which decides whether
 reading is an option.</p>
@@ -140,7 +142,7 @@ changes. That is what makes it safe to adjust mid-assignment.</p>
 <p>Off by default. Like transport realism, toggling hints leaves the environment
 byte-identical, so a student who turns them on has not changed the problem.</p>
 
-<h2 id="the-scale-ladder">The scale ladder, measured</h2>
+<h2 id="the-tier-ladder">The tier ladder, measured</h2>
 <p>Design targets against what the generator actually produces, median of four
 seeds per tier. Build and query times are from a headless run on ordinary
 hardware; a classroom laptop will be in the same order.</p>
@@ -332,6 +334,22 @@ context registers.</p>
 <p>What that means practically: today Firehose is an excellent format and query
 lab at any scale, and lab shapes 1 and 3 above work now. Lab shape 2 works now
 for everything except the questions that need a fault to have happened.</p>
+<p>Every environment opens on a <strong>Dashboard</strong>, built the way a SIEM
+dashboard is: key indicators, volume and warnings over time, severity, the
+noisiest hosts and apps, sites, failed logins, log source health and the latest
+errors, scoped by one row of time-range chips. Every panel is a search: it
+prints the query behind it and opens that query in the Collector when pressed,
+so a lab can start from the dashboard and still be about the query language.
+Its host-level panels show what a single example query on the help card
+already shows; they will be reviewed when the fault library arrives, so the
+dashboard never points at an answer the environment exists to make students
+find.</p>
+<p><strong>Company Info</strong> in the toolbar (and Company and Network under
+Docs) is a generated briefing on the environment's estate: how each site's logs
+reach the collector, a map of one site, the address plan, every device role and
+what it logs, transports and formats. It is drawn from the inventory alone and
+states structure, never behaviour, so it can be handed to students before a lab
+without settling anything the lab asks them to find.</p>
 <p>The query bar and the device list each carry a <strong>Builder</strong>: a
 dropdown helper that picks a field, an operator and a value from what exists in
 the environment and writes the resulting term into the box. It writes text and

@@ -4,6 +4,7 @@
  *   init() ........................ wire the shell and open an environment
  *   startEnvironment(code) ........ resolve, build, take over the hash, draw
  *   current() ..................... the code on screen
+ *   resumeChoice(yes) ............. answer the resume offer (U15)
  *
  * TWO GUARDS, AND THEY DO DIFFERENT JOBS.
  *
@@ -31,6 +32,102 @@
 
   function current() { return codeNow; }
 
+  /*
+   * U15: resume where you left off, Hostbound's P4 shape. The code in the
+   * hash already rebuilds the same world on a refresh; what a refresh used to
+   * lose is the work on top of it. resume.js keeps one snapshot per code and
+   * vets it; this file decides when to save and when to offer.
+   *
+   * SAVED AT SAVE TIME, NOT REPORTED. Any click, keystroke, scroll or drag
+   * schedules a save 400 ms later, and leaving the page saves at once. The
+   * snapshot is read from the state as it stands, so no handler has to
+   * remember to report a change, and a path added later is covered for free.
+   *
+   * OFFERED, NEVER APPLIED SILENTLY. A snapshot for the code being opened
+   * puts a locked card up (Resume or Start fresh); nothing is saved while it
+   * is up, so leaving the page then keeps the snapshot as it was.
+   *
+   * resumeAllowed() is where assignment mode (A2) will say which runs may
+   * not resume, and whether an assignment's clock counts the time away, as
+   * Hostbound's P5 does. Today every environment may.
+   */
+  var offer = null;       // { code, snap } while the card is up
+  var saveTimer = 0;
+  var fpMemo = { w: null, fp: 0 };
+
+  function fpOf(w) {
+    if (fpMemo.w !== w) fpMemo = { w: w, fp: NS.model.fingerprint(w) };
+    return fpMemo.fp;
+  }
+
+  function resumeAllowed(w) { return !!w; }
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    var st = NS.ui.state && NS.ui.state();
+    if (!st || !st.w || offer || !codeNow || !resumeAllowed(st.w)) return;
+    NS.resume.save(codeNow, fpOf(st.w), NS.ui.snapshot());
+  }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 400);
+  }
+
+  function offerCard(snap) {
+    var R = NS.render, d = NS.resume.describe(snap);
+    var f = document.createDocumentFragment();
+    f.appendChild(R.el('p', null, 'You were working in this environment ' + d.when
+      + ', on ' + d.where + '. Firehose kept your place.'));
+    var ul = R.el('ul', 'fh-resume-list');
+    if (d.query) {
+      var li = R.el('li', null, 'Last query: ');
+      li.appendChild(R.el('code', null, d.query));
+      ul.appendChild(li);
+    }
+    d.parts.forEach(function (p) { ul.appendChild(R.el('li', null, p)); });
+    if (ul.childNodes.length) f.appendChild(ul);
+    f.appendChild(R.el('p', 'fh-note', 'Start fresh opens the same environment from the dashboard '
+      + 'and forgets the saved place. The environment itself is the same either way: its code '
+      + 'rebuilds it.'));
+    var row = R.el('div', 'fh-resume-actions');
+    var yes = R.el('button', 'fh-btn fh-btn-primary', 'Resume');
+    yes.type = 'button';
+    yes.setAttribute('data-action', 'resume-yes');
+    var no = R.el('button', 'fh-btn', 'Start fresh');
+    no.type = 'button';
+    no.setAttribute('data-action', 'resume-no');
+    row.appendChild(yes);
+    row.appendChild(no);
+    f.appendChild(row);
+    return f;
+  }
+
+  function offerResume(w) {
+    if (!resumeAllowed(w)) return false;
+    var hosts = {};
+    for (var i = 0; i < w.devices.length; i++) hosts[w.devices[i].host] = 1;
+    var snap = NS.resume.load(codeNow, {
+      code: codeNow, fp: function () { return fpOf(w); }, n: w.n, hosts: hosts,
+      formatToggle: !!w.tier.formatToggle,
+      ranges: NS.dash ? NS.dash.RANGES.map(function (r) { return r.key; }) : ['all']
+    });
+    if (!snap) return false;
+    offer = { code: codeNow, snap: snap };
+    NS.menu.modal('Pick up where you left off?', offerCard(snap), { locked: true });
+    return true;
+  }
+
+  function resumeChoice(yes) {
+    if (!offer) return;
+    var o = offer;
+    offer = null;
+    NS.menu.closeModal(true);
+    if (o.code !== codeNow) return;
+    if (yes) { NS.ui.restore(o.snap); saveSoon(); }
+    else NS.resume.drop(o.code);
+  }
+
   function startEnvironment(code) {
     var resolved = NS.codes.resolveLoadCode(code);
     if (!resolved) {
@@ -45,6 +142,11 @@
       return null;
     }
 
+    // The environment being left keeps its place, and an offer still up for
+    // it is withdrawn with its snapshot untouched.
+    if (offer) { offer = null; NS.menu.closeModal(true); }
+    else if (codeNow) saveNow();
+
     // Settings before generation. See the file header.
     NS.codes.applyModeFromCode(resolved);
 
@@ -58,6 +160,8 @@
     }
 
     NS.ui.init(w);
+    NS.resume.unpause();
+    offerResume(w);
     return w;
   }
 
@@ -84,13 +188,29 @@
       startEnvironment(h);
     });
 
+    // U15: any interaction schedules a save; leaving the page saves now.
+    // Scroll does not bubble, so it is caught on the way down.
+    ['click', 'input', 'keyup', 'change', 'pointerup'].forEach(function (t) {
+      document.addEventListener(t, saveSoon);
+    });
+    document.addEventListener('scroll', saveSoon, true);
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveNow();
+    });
+
     var fromHash = location.hash.replace(/^#/, '');
     startEnvironment(NS.codes.resolveLoadCode(fromHash) || NS.codes.randomCode());
 
-    NS.menu.maybeShowWelcome();
+    // A resume offer means this is not a first visit, and the card is a
+    // choice that must be made, so the welcome never covers it.
+    if (!offer) NS.menu.maybeShowWelcome();
   }
 
-  NS.app = { init: boot, boot: boot, startEnvironment: startEnvironment, current: current };
+  NS.app = {
+    init: boot, boot: boot, startEnvironment: startEnvironment, current: current,
+    resumeChoice: resumeChoice
+  };
 })(window.Firehose = window.Firehose || {});
 
 if (!window.__skipAppInit) document.addEventListener("DOMContentLoaded", Firehose.app.init);

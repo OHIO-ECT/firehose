@@ -18,9 +18,11 @@
     <summary>On this page</summary>
     <ul>
       <li><a href="#the-screen">The screen</a></li>
+      <li class="toc-sub"><a href="#dashboard">Dashboard</a></li>
       <li class="toc-sub"><a href="#devices-pane">Devices</a></li>
       <li class="toc-sub"><a href="#collector-pane">Collector</a></li>
       <li class="toc-sub"><a href="#detail-pane">Detail</a></li>
+      <li class="toc-sub"><a href="#refresh">If you refresh</a></li>
       <li><a href="#reading-a-message">Reading a message</a></li>
       <li class="toc-sub"><a href="#pri">PRI, facility and severity</a></li>
       <li class="toc-sub"><a href="#severity-backwards">Severity runs backwards</a></li>
@@ -56,6 +58,37 @@ happened to the <em>system</em>, which is never something one device's log can
 tell you.</p>
 
 <h2 id="the-screen">The screen</h2>
+<p>Every environment opens on the <strong>Dashboard</strong>. The
+<strong>Collector</strong> button in the toolbar swaps it for the three working
+panes, Devices, Collector and Detail, and the same button, now reading
+Dashboard, brings it back. Drag the gap between two panes to resize them,
+double-click a gap to put it back, or focus a gap and use the arrow keys.
+<strong>Company Info</strong>, beside it, is the briefing a new analyst gets on
+day one: a map of the company's sites and how their logs reach the collector,
+a map of one site from the provider down to the access switches, the address
+plan, what each kind of device logs, and the naming conventions. It describes
+the estate, never what happened today. The
+menu holds everything there is to read under <strong>Docs</strong>: Getting
+Started, the query reference, and these guides.</p>
+
+<h3 id="dashboard">Dashboard</h3>
+<p>The environment at a glance, built the way a SIEM dashboard is: key
+indicators across the top (messages received, errors and worse, failed logins,
+quiet devices, sequence gaps), then message volume over time, warnings and
+worse over time, severity, the hosts with the most errors, the top apps, volume
+by role and by site, authentication failures by host, log source health, and
+the latest errors.</p>
+<p><strong>Every panel is a search.</strong> The query that produces it is
+printed at the foot of its card, and pressing a tile, a bar, a chart column or
+that line opens the search in the Collector, exactly as if you had typed it.
+So the dashboard is also a page of worked examples: press the busiest host and
+read the query it ran. The chips at the top scope every panel to the last four
+hours, the last hour or the last fifteen minutes, which adds
+<code>last 4h</code>, <code>last 1h</code> or <code>last 15m</code> to each
+search. The rows of the log source health card filter the device list instead,
+in the device box's own grammar.</p>
+<p>A loud host on the dashboard is a lead, not a verdict. The dashboard shows
+you where to start; the timeline across several devices is still the work.</p>
 
 <h3 id="devices-pane">Devices</h3>
 <p>The inventory: every device that is supposed to be reporting. Each row shows
@@ -108,6 +141,19 @@ arithmetic written out, both timestamps and the difference between them, the
 message body, the exact wire line, and the facts about the device that sent it,
 including which transport it uses and where it forwards.</p>
 <p>The Console and Context tabs are milestones 4 and 3. They say so.</p>
+
+<h3 id="refresh">If you refresh</h3>
+<p>A refresh, a closed tab or a browser crash does not lose your work. Open the
+same code again in the same browser and Firehose asks whether to pick up where
+you left off: your last query and the history behind it, the device filter,
+what you had selected, and which screen you were on. <strong>Resume</strong>
+puts it all back and runs the query again; <strong>Start fresh</strong> opens
+the environment from the dashboard. The environment itself is identical either
+way, because its code rebuilds it.</p>
+<p>Your place is kept in this browser only, for the last few environments you
+worked in. It does not follow you to another computer: for that, keep the
+code. <strong>&#9776; &rarr; Settings &rarr; Clear Local Data</strong> forgets
+it.</p>
 
 <h2 id="reading-a-message">Reading a message</h2>
 

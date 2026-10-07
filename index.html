@@ -40,7 +40,16 @@
     <span class="fh-window" id="fh-window" title="The span this environment covers, in the primary site's local time"></span>
 
     <div class="tools">
-      <span class="fh-received" id="fh-received" title="Messages the collector holds"></span>
+      <!-- Dashboard and Collector share the space below. The label names where
+           a press goes, as Nightshift's Dashboard button does; ui.js keeps it. -->
+      <button type="button" class="fh-btn" id="fh-dash-btn" data-action="toggle-dash"
+              aria-pressed="true" aria-controls="fh-dash"
+              title="Go to the Collector: devices, the received stream, and the decoded message">Collector</button>
+      <!-- Company Info, Nightshift's button: the organisation, maps of its
+           sites and log paths, the address plan, and what each device logs.
+           Drawn by src/company.js from this environment's inventory. -->
+      <button type="button" class="fh-btn" id="fh-company-btn" data-action="open-company"
+              title="The company and its network: maps of the sites and how their logs reach the collector, the address plan, and what each device logs"><span class="fh-company-full">Company Info</span><span class="fh-company-short">Info</span></button>
       <span class="fh-code-box">
         <label for="fh-code" class="fh-code-label">Code</label>
         <input id="fh-code" class="fh-code-input" spellcheck="false" autocomplete="off"
@@ -89,6 +98,13 @@
       </div>
     </section>
 
+    <!-- Splitters sit in their own grid columns between the panes, as
+         Nightshift's do. ui.js wires the drag; at rest each one is simply the
+         gap between two panes. -->
+    <div class="fh-resizer" id="fh-resize-dev" role="separator" tabindex="0"
+         aria-orientation="vertical" aria-controls="fh-device-pane" aria-valuemin="0" aria-valuemax="100"
+         aria-label="Resize the Devices pane" title="Drag to resize. Double-click to reset."></div>
+
     <!-- COLLECTOR. The received stream, virtualized. -->
     <section class="fh-pane fh-collector" id="fh-log-pane" aria-label="Collector">
       <div class="fh-pane-head">
@@ -120,6 +136,10 @@
       <div class="fh-log-foot" id="fh-log-foot"></div>
     </section>
 
+    <div class="fh-resizer" id="fh-resize-side" role="separator" tabindex="0"
+         aria-orientation="vertical" aria-controls="fh-side-pane" aria-valuemin="0" aria-valuemax="100"
+         aria-label="Resize the Detail pane" title="Drag to resize. Double-click to reset."></div>
+
     <!-- CONSOLE and CONTEXT. Both are stubs until milestones 4 and 3. -->
     <section class="fh-pane fh-side" id="fh-side-pane" aria-label="Console and context">
       <div class="fh-tabs" id="fh-tabs" role="tablist">
@@ -133,6 +153,13 @@
     </section>
 
   </main>
+
+  <!-- DASHBOARD. The environment at a glance, and the page every environment
+       opens on. Drawn by src/dash.js; every panel is a search that opens in
+       the Collector. It takes the panes' place rather than sitting beside
+       them. -->
+  <section class="fh-dash" id="fh-dash" aria-label="Dashboard" hidden></section>
+  <div class="fh-tip" id="fh-tip" role="tooltip" hidden></div>
 
   <!-- The narrow-viewport affordance. Hidden by CSS above 760px, where all
        three panes fit side by side; below it the layout collapses to one pane
@@ -156,7 +183,8 @@
        src/builder.js each time it opens. -->
   <div id="fh-builder" class="fh-builder" role="dialog" aria-label="Build a filter" hidden></div>
 
-  <!-- One modal, used for help, docs, about and the first-run card. -->
+  <!-- One modal, used for help, docs and the first-run card. About is the
+       standard box from src/iz-about.js, which brings its own frame. -->
   <div class="fh-modal" id="fh-modal" hidden>
     <div class="fh-modal-card" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">
       <div class="fh-modal-head">
@@ -180,7 +208,11 @@
   <script src="src/world.js"></script>
   <script src="src/render.js"></script>
   <script src="src/builder.js"></script>
+  <script src="src/dash.js"></script>
+  <script src="src/company.js"></script>
+  <script src="src/resume.js"></script>
   <script src="src/ui.js"></script>
+  <script src="src/iz-about.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/app.js"></script>
 </body>

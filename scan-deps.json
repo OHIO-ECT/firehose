@@ -1,5 +1,6 @@
 {
   "rng":        [],
+  "iz-about":   [],
   "names":      [],
   "transport":  [],
   "model":      ["names"],
@@ -11,7 +12,10 @@
   "world":      ["model", "rng", "codes", "inventory", "baseline", "transport", "eventindex"],
   "render":     ["model", "query"],
   "builder":    ["model", "query", "eventindex", "render"],
-  "ui":         ["model", "query", "render", "builder"],
-  "menu":       ["model", "codes", "render"],
-  "app":        ["codes", "world", "ui", "menu"]
+  "dash":       ["model", "query", "eventindex", "render", "builder"],
+  "company":    ["model", "render"],
+  "resume":     [],
+  "ui":         ["model", "query", "render", "builder", "dash"],
+  "menu":       ["model", "codes", "render", "company", "resume"],
+  "app":        ["model", "codes", "world", "render", "dash", "resume", "ui", "menu"]
 }

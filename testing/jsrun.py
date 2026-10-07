@@ -34,7 +34,7 @@ ORDER = [
     "inventory.js", "baseline.js", "faults.js", "herrings.js",
     "transport.js", "world.js", "clock.js", "replay.js", "report.js",
     "fs.js", "shell.js",
-    "render.js", "builder.js", "ui.js", "menu.js", "app.js",
+    "render.js", "builder.js", "dash.js", "company.js", "resume.js", "ui.js", "iz-about.js", "menu.js", "app.js",
 ]
 
 try:

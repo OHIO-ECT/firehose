@@ -291,7 +291,7 @@ reserved values in the same two base36 characters.</p>
 <ul>
   <li><code>seedFromCode</code> strips the mode characters and seeds only from
     the seven seed characters.</li>
-  <li>Scale, family and fault count <strong>are</strong> mixed into the seed
+  <li>Tier, family and fault count <strong>are</strong> mixed into the seed
     before generation, because all three change world shape. Since all three
     ride in the mode characters and are applied before generation, a code fully
     pins its world and Hostbound's "same code, different level, different world"
@@ -345,7 +345,14 @@ directory, because the application directory is a public docroot.</p>
 <pre>python jsrun.py t_format.js
 python jsrun.py t_query.js
 python jsrun.py t_world.js
-python jsrun.py t_builder.js</pre>
+python jsrun.py t_builder.js
+python jsrun.py t_dash.js
+python jsrun.py t_company.js</pre>
+<p><code>t_dash.js</code> is the one to keep an eye on when the generator
+changes. The dashboard counts in a single pass for speed, and every panel
+prints the search that produces it; the harness runs each of those searches
+through the engine at every time range and fails on any number that differs,
+so the dashboard can never quietly drift from the query language it teaches.</p>
 <p><code>jsrun.py</code> loads the <strong>shipped</strong> <code>src/*.js</code>
 into a blank headless page and evaluates a harness against them, so every test
 drives production code rather than a copy of it. A harness returns
@@ -438,10 +445,12 @@ degrading extra rather than the mechanism.</p>
   <li><strong>Theming is token-only.</strong> One <code>:root</code> block, one
     <code>body.dark</code> block re-declaring the same properties and nothing
     else, and breakpoints that re-declare tokens rather than restating layout.</li>
-  <li><strong>The Firefox reset clears four keys by name.</strong> Every
-    application on this docroot shares an origin, so a broad
-    <code>localStorage.clear()</code> damages a sibling tool. That is a bug, not
-    a shortcut.</li>
+  <li><strong>The Firefox reset clears the four preference keys by
+    name.</strong> Every application on this docroot shares an origin, so a
+    broad <code>localStorage.clear()</code> damages a sibling tool. That is a
+    bug, not a shortcut. The <code>firehose.resume.&lt;CODE&gt;</code>
+    snapshots are left alone: they are offered on load, never applied, so the
+    page still opens at its defaults.</li>
   <li><strong>Never an em dash or an en dash</strong>, and no ellipsis on a
     label. <code>scan.py</code> fails on the first and warns on the second.</li>
   <li><strong>Scratch never lands in the docroot.</strong> It is live on the

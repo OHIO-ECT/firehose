@@ -2,6 +2,7 @@
    Firehose - Centralized Logging and Correlation
    Console aesthetic: monospace collector pane, dense device rows.
    Light / Dark / Auto plus High-Visibility, per the Izzy standard.
+   Light is the default; nothing sets body.dark until the user asks.
 
    THEMING IS TOKEN-ONLY. The :root block below declares every colour,
    font and dimension. The single body.dark block re-declares those
@@ -44,6 +45,12 @@
      on the lifted green is about 2:1. */
   --fh-on-accent: var(--white);
   --fh-shadow:    rgba(0, 0, 0, 0.2);
+  /* Toolbar hovers, Nightshift's: a Sycamore wash with Under the Elms text on
+     light, the accent filled with near-black text on dark. */
+  --fh-tb-hover:     var(--sycamore);
+  --fh-tb-hover-ink: var(--green-dark);
+  --fh-tertiary-hover: var(--sycamore);
+  --fh-tertiary-ink:   var(--putnam);   /* the hamburger: Putnam on light, muted ink on dark */
 
   /* State. Severity is the load-bearing one, and the eight levels are
      collapsed to four bands for colour: a student reads the word, not
@@ -63,6 +70,12 @@
   --fh-bad:       #b3261e;
   --fh-error-bg:  #fce6e6;
   --fh-quiet:     #9aa0a6;
+  /* The dashboard's two severity bands. Not the log-pane severity colours,
+     which are tuned as text and fail as chart fills; this pair was run
+     through the dataviz palette validator on this surface (lightness band,
+     colour-blind separation, normal-vision floor, contrast) and passes. */
+  --fh-chart-err:  #c62d2d;
+  --fh-chart-warn: #b77d00;
 
   /* Type */
   --fh-mono: ui-monospace, "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
@@ -72,7 +85,11 @@
   /* Layout */
   --fh-row-h: 22px;
   --fh-devrow-h: 34px;
-  --fh-toolbar-h: 48px;
+  --fh-toolbar-h: 48px;     /* Nightshift's 46px bar plus its 2px rule, border-box here */
+  /* One height for the toolbar's code box, readout and buttons, so they sit
+     as a row of equal controls: Nightshift's --ns-tb-h, written against the
+     type size so High Visibility scales all of them alike. */
+  --fh-tb-h: calc(var(--fh-fs) * 1.26 + 16px);
   --fh-pane-gap: 6px;
   --fh-devices-w: minmax(220px, 1fr);
   --fh-collector-w: minmax(380px, 2.4fr);
@@ -100,6 +117,10 @@ body.dark {
   --fh-accent-ink: var(--fh-accent);
   --fh-on-accent: #0b1a14;
   --fh-shadow:    rgba(0, 0, 0, 0.55);
+  --fh-tb-hover:     var(--fh-accent);
+  --fh-tb-hover-ink: var(--fh-on-accent);
+  --fh-tertiary-hover: var(--fh-panel-2);
+  --fh-tertiary-ink:   var(--fh-ink-mute);
 
   --fh-sev-emerg:  #ff8a7e;
   --fh-sev-high:   #ff6b5e;
@@ -112,6 +133,8 @@ body.dark {
   --fh-warn:      #e0a83a;
   --fh-bad:       #ff6b5e;
   --fh-error-bg:  #3a1f1f;
+  --fh-chart-err:  #c03a3a;   /* validated against the dark panel too */
+  --fh-chart-warn: #b8891c;
   --fh-quiet:     #666d72;
 
   --sycamore:     #2a352a;
@@ -172,13 +195,13 @@ button, input { font-family: inherit; font-size: inherit; }
    border, normal weight, so the menu reads as chrome rather than as one
    more action competing with New and Run. */
 .btn-tertiary {
-  background: transparent; color: var(--putnam);
-  border: 2px solid var(--putnam); padding: 4px 13px;
-  border-radius: 6px; cursor: pointer; font-weight: normal; font-size: 1.15rem;
-  line-height: 1;
+  background: transparent; color: var(--fh-tertiary-ink);
+  border: 2px solid var(--fh-tertiary-ink); padding: 4px 14px;
+  border-radius: 6px; cursor: pointer; font-weight: normal; font-size: 1.25rem;
+  line-height: 1.15;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.btn-tertiary:hover { background: var(--sycamore); color: var(--marigold); }
+.btn-tertiary:hover { background: var(--fh-tertiary-hover); color: var(--marigold); border-color: var(--marigold); }
 
 .dropdown-drawer {
   position: absolute; z-index: 110;
@@ -285,21 +308,29 @@ body.dark .drawer-popout { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
   white-space: normal; line-height: 1.3; margin-top: 1px;
 }
 .drawer-popout .drawer-item.is-current { background: var(--sycamore); }
+/* A guide row is a real link, so it opens in a new tab the way a link does. */
+a.drawer-item { text-decoration: none; }
+.drawer-item.drawer-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drawer-link-mark { font-size: 12px; color: var(--putnam); }
 
-/* ── Toolbar ─────────────────────────────────────────────────── */
+/* ── Toolbar ─────────────────────────────────────────────────────
+   The controls Firehose shares with Nightshift's toolbar (brand, code box,
+   readout, outlined action button, hamburger) carry Nightshift's measured
+   values, so the two read as one family side by side: 0 16px padding over a
+   46px bar, a 24px mark, brand text at 1.4 times the type size, and one
+   height for the code box, readout and buttons. See CLAUDE.md section 5. */
 .fh-toolbar {
   flex: 0 0 auto;
   min-height: var(--fh-toolbar-h);
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 0 12px;
+  gap: 12px; padding: 0 16px;
   background: var(--fh-panel);
   border-bottom: 2px solid var(--fh-accent);
   position: relative; z-index: 10;
 }
-.fh-toolbar .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark { width: 26px; height: 26px; border-radius: 4px; flex: 0 0 auto; }
-.brand-text { font-size: 1.25rem; font-weight: bold; color: var(--fh-accent-2); }
-body.dark .brand-text { color: var(--fh-accent); }
+.fh-toolbar .brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.brand-mark { width: 24px; height: 24px; border-radius: 4px; object-fit: contain; flex: 0 0 auto; }
+.brand-text { font-size: calc(var(--fh-fs) * 1.4); font-weight: bold; color: var(--fh-accent-ink); white-space: nowrap; }
 .brand-text-short { display: none; }
 
 .fh-scale { display: flex; flex-direction: column; line-height: 1.15; margin-left: 6px; min-width: 0; }
@@ -316,15 +347,42 @@ body.dark .brand-text { color: var(--fh-accent); }
 .fh-window:empty { display: none; }
 
 .fh-toolbar .tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.fh-received { color: var(--fh-ink-mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fh-code-box { display: flex; align-items: center; gap: 5px; }
-.fh-code-label { color: var(--fh-ink-mute); font-size: 0.85em; }
-.fh-code-input {
-  width: 128px; padding: 4px 8px; border-radius: 5px;
-  border: 1px solid var(--fh-line); background: var(--fh-panel-2); color: var(--fh-ink);
-  font-family: var(--fh-mono); text-transform: uppercase;
+.fh-toolbar button { white-space: nowrap; }
+.fh-toolbar .fh-btn, .fh-code-box { box-sizing: border-box; height: var(--fh-tb-h); }
+/* Company Info shortens to Info on a phone, as Nightshift's does. */
+.fh-company-short { display: none; }
+
+/* Nightshift's shift code box: outlined at the same 2px and 6px radius as the
+   buttons beside it, with the label inside the border. Focus shows on the
+   box, not the input, or a second ring would draw inside the box's own. */
+.fh-code-box {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 2px solid var(--fh-accent); border-radius: 6px;
+  padding: 0 8px 0 10px;
 }
-.fh-code-input:focus { outline: 2px solid var(--fh-accent); outline-offset: 1px; }
+.fh-code-label {
+  font-size: calc(var(--fh-fs) * 0.8); font-weight: bold;
+  color: var(--fh-accent); white-space: nowrap;
+}
+/* content-box, as Nightshift's is: under this sheet's border-box default the
+   padding came out of the 14ch and clipped the last character of a code. */
+.fh-code-input {
+  box-sizing: content-box;
+  width: 14ch; padding: 2px 4px; border: none; border-radius: 3px;
+  background: transparent; color: var(--fh-ink);
+  font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.9); text-transform: uppercase;
+}
+.fh-code-input:focus { outline: none; }
+.fh-code-box:focus-within { background: var(--fh-hover); border-color: var(--fh-accent-2); }
+
+/* Nightshift's toolbar buttons, which are ENE's .btn-secondary: outlined in
+   the accent, bold, 6px 14px. The hover is the toolbar's own wash rather than
+   the accent fill the buttons in the panes use. */
+.fh-toolbar .fh-btn {
+  color: var(--fh-accent); padding: 6px 14px;
+  font-weight: bold; font-size: calc(var(--fh-fs) * 0.95);
+}
+.fh-toolbar .fh-btn:hover { background: var(--fh-tb-hover); color: var(--fh-tb-hover-ink); }
 
 /* Both colours come from tokens. A `body.dark .fh-btn` override used to set
    the idle colour, and at its higher specificity it also beat :hover, so in
@@ -335,6 +393,13 @@ body.dark .brand-text { color: var(--fh-accent); }
   color: var(--fh-accent-ink); font-weight: 600;
 }
 .fh-btn:hover { background: var(--fh-accent); color: var(--fh-on-accent); }
+/* The one choice on a card that is the default (U15's Resume): filled, so the
+   pair reads as a recommendation and an alternative. */
+.fh-btn-primary { background: var(--fh-accent); color: var(--fh-on-accent); }
+.fh-btn-primary:hover { background: var(--fh-accent-ink); border-color: var(--fh-accent-ink); color: var(--fh-on-accent); }
+.fh-resume-list { margin: 8px 0 12px; padding-left: 20px; }
+.fh-resume-list code { word-break: break-all; }
+.fh-resume-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 
 .fh-linkbtn {
   border: 1px solid transparent; background: transparent; cursor: pointer;
@@ -347,12 +412,32 @@ body.dark .brand-text { color: var(--fh-accent); }
 .fh-linkbtn.on { color: var(--fh-on-accent); background: var(--fh-accent); border-color: var(--fh-accent); }
 
 /* ── Panes ───────────────────────────────────────────────────── */
+/* Devices, Collector, Detail, with a splitter column between each pair. Until
+   a splitter is dragged the panes keep the token split; dragging sets
+   --fh-devices-px and --fh-side-px on this element (ui.js), and the Collector
+   always takes the rest, because the Collector is the work. */
 .fh-main {
   flex: 1 1 auto; min-height: 0;
   display: grid;
-  grid-template-columns: var(--fh-devices-w) var(--fh-collector-w) var(--fh-side-w);
-  gap: var(--fh-pane-gap); padding: var(--fh-pane-gap);
+  grid-template-columns:
+    var(--fh-devices-px, var(--fh-devices-w)) var(--fh-pane-gap)
+    var(--fh-collector-w) var(--fh-pane-gap)
+    var(--fh-side-px, var(--fh-side-w));
+  padding: var(--fh-pane-gap);
 }
+.fh-main[hidden], .fh-dash[hidden] { display: none; }
+
+/* Pane splitters, Nightshift's and ENE's .resizer. Invisible at rest, so an
+   untouched layout looks exactly as it did before the panes could be
+   resized. The ::before widens the grab area into each pane without widening
+   the gap. */
+.fh-resizer {
+  position: relative; cursor: col-resize; touch-action: none;
+  border-radius: 3px; transition: background 0.12s;
+}
+.fh-resizer::before { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; right: -2px; }
+.fh-resizer:hover, .fh-resizer.dragging, .fh-resizer:focus-visible { background: var(--fh-accent); outline: none; }
+body.fh-dragging-col, body.fh-dragging-col * { cursor: col-resize !important; user-select: none; }
 .fh-pane {
   display: flex; flex-direction: column; min-height: 0; min-width: 0;
   background: var(--fh-panel);
@@ -600,6 +685,33 @@ body.dark .fh-detail-h { color: var(--fh-accent); }
   display: flex; flex-direction: column; overflow: hidden;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
+/* The company briefing's maps need the room; reading cards keep 780px. */
+.fh-modal-card.fh-modal-wide { max-width: 1040px; max-height: 92vh; }
+
+/* ── Company briefing ────────────────────────────────────────
+   company.js. Nightshift's infra briefing in Firehose tokens: boxes on the
+   recessed panel, hairline links, arrows that run the way messages travel,
+   and the collector as the one filled shape, because it is where the reader
+   stands. */
+.fh-co-diagram { margin: 6px 0 4px; overflow-x: auto; }
+.fh-co-svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.fh-co-box { fill: var(--fh-panel-2); stroke: var(--fh-line); stroke-width: 1; }
+.fh-co-collector { fill: var(--fh-accent); stroke: var(--fh-accent); }
+.fh-co-relay { stroke: var(--fh-accent); stroke-width: 1.5; }
+.fh-co-primary { stroke: var(--fh-accent); }
+.fh-co-outside { fill: var(--fh-hover); }
+.fh-co-title { fill: var(--fh-ink); font-weight: bold; font-size: 13px; font-family: var(--fh-body); }
+.fh-co-line { fill: var(--fh-ink-mute); font-size: 11px; font-family: var(--fh-mono); }
+.fh-co-ontint { fill: var(--fh-on-accent); }
+.fh-co-note { fill: var(--fh-ink-mute); font-size: 11px; font-style: italic; font-family: var(--fh-body); }
+.fh-co-bus, .fh-co-link { stroke: var(--fh-ink-mute); stroke-width: 1.5; fill: none; }
+.fh-co-flow { stroke: var(--fh-accent); stroke-width: 2; fill: none; }
+.fh-co-flow.fh-co-direct { stroke-dasharray: 6 4; }
+.fh-co-arrowhead { fill: var(--fh-accent); }
+.fh-co-table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 0.94em; }
+.fh-co-table th { text-align: left; color: var(--fh-ink-mute); font-weight: bold; border-bottom: 1px solid var(--fh-line); padding: 4px 8px; }
+.fh-co-table td { vertical-align: top; border-bottom: 1px solid var(--fh-line); padding: 5px 8px; }
+.fh-co-key { font-family: var(--fh-mono); white-space: nowrap; }
 .fh-modal-head {
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 9px 13px; background: var(--fh-panel-2);
@@ -608,10 +720,9 @@ body.dark .fh-detail-h { color: var(--fh-accent); }
 }
 body.dark .fh-modal-head { color: var(--fh-accent); }
 .fh-modal-body { flex: 1 1 auto; overflow: auto; padding: 13px 16px; line-height: 1.5; }
-.fh-modal-body h2 { color: var(--fh-accent-2); margin: 0 0 8px; font-size: 1.5rem; }
 .fh-modal-body h3 { color: var(--fh-accent-2); margin: 16px 0 6px; }
-body.dark .fh-modal-body h2, body.dark .fh-modal-body h3 { color: var(--fh-accent); }
-.fh-modal-body h2:first-child, .fh-modal-body h3:first-child { margin-top: 0; }
+body.dark .fh-modal-body h3 { color: var(--fh-accent); }
+.fh-modal-body h3:first-child { margin-top: 0; }
 .fh-modal-body a { color: var(--fh-accent-2); }
 body.dark .fh-modal-body a { color: var(--fh-accent); }
 .fh-modal-body p { margin: 0 0 9px; }
@@ -630,12 +741,164 @@ body.dark .fh-modal-body a { color: var(--fh-accent); }
 }
 .fh-example:hover { border-color: var(--fh-accent); color: var(--fh-accent-2); }
 body.dark .fh-example:hover { color: var(--fh-accent); }
-.fh-attrib { color: var(--fh-ink-mute); font-size: 0.92em; }
+.fh-modal-body code { font-family: var(--fh-mono); font-size: 0.92em; color: var(--fh-accent-ink); }
+
+/* Getting Started: a hero line, three idea cards, then the first five
+   minutes. Example chips sit inline in the sentences they illustrate. */
+.fh-gs-lead { color: var(--fh-ink-mute); font-size: 0.92em; border-left: 3px solid var(--fh-accent);
+  padding: 2px 0 2px 9px; }
+.fh-gs-hero { display: flex; align-items: flex-start; gap: 14px; margin: 2px 0 12px; }
+.fh-gs-duck { width: 64px; height: 64px; object-fit: contain; flex: 0 0 auto; }
+.fh-modal-body .fh-gs-thesis { font-size: 1.25em; font-weight: bold; color: var(--fh-accent-ink); margin: 0 0 4px; }
+.fh-gs-ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 0 0 6px; }
+.fh-gs-idea { background: var(--fh-panel-2); border: 1px solid var(--fh-line); border-top: 3px solid var(--fh-accent);
+  border-radius: 6px; padding: 8px 10px; }
+.fh-gs-ititle { font-weight: bold; color: var(--fh-ink); margin-bottom: 3px; }
+.fh-modal-body .fh-gs-idea p { margin: 0; font-size: 0.94em; }
+.fh-modal-body .fh-gs-list li, .fh-modal-body .fh-gs-steps li { margin: 4px 0; }
+.fh-modal-body .fh-example { margin: 1px 0; }
+.fh-gs-more { border-top: 1px solid var(--fh-line); padding: 6px 0; }
+.fh-gs-more summary { cursor: pointer; font-weight: 600; color: var(--fh-accent-ink); }
+.fh-gs-more > :not(summary) { margin-top: 8px; }
 .fh-copybox {
   width: 100%; min-height: 82px; font-family: var(--fh-mono); font-size: 0.86em;
   background: var(--fh-panel-2); color: var(--fh-ink);
   border: 1px solid var(--fh-line); border-radius: 4px; padding: 7px;
 }
+
+/* ── Dashboard ───────────────────────────────────────────────
+   The environment at a glance (dash.js), shown in the panes' place.
+   Nightshift's dashboard is the model: cards on the panel surface,
+   recessive hairline chrome, and the data as the only loud thing. One
+   accent for every single-series mark, the validated two-band pair for
+   the stacked chart, and status colour nowhere. */
+.fh-dash { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fh-bg); }
+.fh-dash-wrap { max-width: 1440px; margin: 0 auto; padding: 14px 16px 24px; }
+.fh-dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 12px; }
+.fh-dash-org { font-size: calc(var(--fh-fs) * 1.6); font-weight: bold; color: var(--fh-ink); line-height: 1.2; }
+.fh-dash-meta { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.95); max-width: 760px; }
+
+/* The one filter row: it scopes every panel below it. */
+.fh-dash-ranges { display: inline-flex; border: 1px solid var(--fh-accent); border-radius: 8px; overflow: hidden;
+  background: var(--fh-panel); flex: 0 0 auto; }
+.fh-dash-range { background: transparent; border: none; border-right: 1px solid var(--fh-line);
+  padding: 5px 11px; font-weight: bold; font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-accent-ink);
+  cursor: pointer; white-space: nowrap; }
+.fh-dash-range:last-child { border-right: none; }
+.fh-dash-range:hover { background: var(--fh-hover); }
+.fh-dash-range.on { background: var(--fh-accent); color: var(--fh-on-accent); }
+
+.fh-dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.fh-dash-tile, .fh-dash-card { background: var(--fh-panel); border: 1px solid var(--fh-line);
+  border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.fh-dash-tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  font: inherit; color: var(--fh-ink); }
+.fh-dash-tlabel { font-size: calc(var(--fh-fs) * 0.9); color: var(--fh-ink-mute); }
+/* Proportional figures on the big numbers; tabular only where digits line up. */
+.fh-dash-tvalue { font-size: calc(var(--fh-fs) * 2.2); font-weight: 600; color: var(--fh-ink);
+  line-height: 1.15; margin: 4px 0 2px; }
+.fh-dash-hero .fh-dash-tvalue { font-size: max(40px, calc(var(--fh-fs) * 3)); line-height: 1.05; }
+.fh-dash-unit { font-size: 0.45em; font-weight: normal; color: var(--fh-ink-mute); }
+.fh-dash-tsub { font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-ink-mute); }
+
+.fh-dash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fh-dash-span2 { grid-column: span 2; }
+.fh-dash-span3 { grid-column: 1 / -1; }
+.fh-dash-card { display: flex; flex-direction: column; }
+.fh-dash-ctitle { font-weight: bold; color: var(--fh-ink); font-size: calc(var(--fh-fs) * 1.05); }
+.fh-dash-csub { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.88); margin: 2px 0 8px; }
+.fh-dash-empty { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.92); margin: 6px 0; }
+.fh-dash-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: calc(var(--fh-fs) * 0.88);
+  color: var(--fh-ink-mute); margin-bottom: 4px; }
+.fh-dash-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* The card's own search, printed under it. Pushed to the card's foot so a
+   row of cards lines their searches up. */
+.fh-dash-foot { margin-top: auto; padding-top: 8px; }
+.fh-dash-q { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
+  border: 1px dashed transparent; border-top: 1px solid var(--fh-line); border-radius: 0 0 4px 4px;
+  background: none; padding: 6px 4px 2px; font: inherit; color: var(--fh-ink-mute); }
+.fh-dash-qlabel { font-size: calc(var(--fh-fs) * 0.78); text-transform: uppercase; letter-spacing: 0.4px; font-weight: bold; }
+.fh-dash-q code { font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.86); color: var(--fh-accent-ink);
+  overflow-wrap: anywhere; }
+
+/* Charts: gridlines and axes are solid hairlines, one step off the surface. */
+.fh-dash-chartbox { min-width: 0; }
+.fh-dash-svg { display: block; width: 100%; height: auto; }
+.fh-dash-gline { stroke: var(--fh-line); stroke-width: 1; }
+.fh-dash-base { stroke: var(--fh-ink-mute); stroke-width: 1; stroke-opacity: 0.6; }
+.fh-dash-axis { fill: var(--fh-ink-mute); font-family: var(--fh-body); font-size: 11px; }
+path.fh-dash-c-total, rect.fh-dash-c-total { fill: var(--fh-accent); }
+path.fh-dash-c-err, rect.fh-dash-c-err { fill: var(--fh-chart-err); }
+path.fh-dash-c-warn, rect.fh-dash-c-warn { fill: var(--fh-chart-warn); }
+i.fh-dash-c-err { background: var(--fh-chart-err); }
+i.fh-dash-c-warn { background: var(--fh-chart-warn); }
+.fh-dash-hit { fill: transparent; outline: none; cursor: pointer; }
+.fh-dash-hit:hover, .fh-dash-hit:focus { fill: var(--fh-ink); fill-opacity: 0.07; }
+.fh-dash-spark .fh-dash-hit { cursor: default; }
+.fh-dash-spark { display: block; width: 100%; max-width: 180px; height: auto; }
+.fh-dash-line { fill: none; stroke: var(--fh-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fh-dash-wash { fill: var(--fh-accent); fill-opacity: 0.1; }
+.fh-dash-dot { fill: var(--fh-accent); stroke: var(--fh-panel); stroke-width: 2; }
+
+/* Bar lists: one series, one colour, the value at the tip, square at the
+   baseline and a 4px rounded data end. */
+.fh-dash-bars { display: flex; flex-direction: column; gap: 3px; }
+.fh-dash-bar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(50px, 1fr) auto; align-items: center;
+  gap: 10px; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none;
+  font: inherit; color: var(--fh-ink); text-align: left; }
+.fh-dash-blabel { font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.92); overflow-wrap: anywhere; }
+.fh-dash-bsub { font-family: var(--fh-body); color: var(--fh-ink-mute); font-size: 0.9em; white-space: nowrap; }
+.fh-dash-btrack { height: 10px; }
+.fh-dash-bfill { display: block; height: 100%; background: var(--fh-accent); border-radius: 0 4px 4px 0; }
+.fh-dash-bval { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; color: var(--fh-ink); }
+.fh-dash-act { cursor: pointer; }
+.fh-dash-act:hover, .fh-dash-act:focus-visible { background: var(--fh-hover); }
+.fh-dash-act:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
+.fh-dash-tile.fh-dash-act:hover { border-color: var(--fh-accent); }
+
+/* Sites: one small multiple per site, each on its own scale. */
+.fh-dash-srcs { display: flex; flex-direction: column; }
+.fh-dash-srow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 180px) 90px auto; gap: 12px;
+  align-items: center; padding: 4px 0; border-top: 1px solid var(--fh-line); }
+.fh-dash-shead { border-top: 0; color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.85); }
+.fh-dash-shead span:nth-child(3), .fh-dash-snum { text-align: right; font-variant-numeric: tabular-nums; }
+.fh-dash-sname code { color: var(--fh-ink-mute); font-family: var(--fh-mono); font-size: 0.88em; }
+.fh-dash-open { border: 1px solid var(--fh-line); border-radius: 5px; background: none; padding: 2px 9px;
+  font: inherit; font-size: calc(var(--fh-fs) * 0.85); color: var(--fh-accent-ink); }
+
+/* Log source health: the inventory side. */
+.fh-dash-health { display: flex; flex-direction: column; gap: 1px; }
+.fh-dash-hrow { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px;
+  border: 0; border-radius: 6px; background: none; font: inherit; color: var(--fh-ink); text-align: left; }
+.fh-dash-hval { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.fh-dash-hhead { font-size: calc(var(--fh-fs) * 0.78); text-transform: uppercase; letter-spacing: 0.4px;
+  font-weight: bold; color: var(--putnam); padding: 8px 6px 2px; border-top: 1px solid var(--fh-line); margin-top: 4px; }
+
+/* Latest errors: time, severity, host, then the message. */
+.fh-dash-latest { display: flex; flex-direction: column; gap: 1px; }
+.fh-dash-msg { display: grid; grid-template-columns: auto 64px minmax(90px, 160px) minmax(0, 1fr); gap: 10px;
+  align-items: baseline; width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: none;
+  font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-ink); text-align: left; }
+.fh-dash-mtime { color: var(--fh-ink-mute); font-variant-numeric: tabular-nums; }
+.fh-dash-msev { font-weight: 600; }
+.fh-dash-msev.sev-emerg, .fh-dash-msev.sev-alert { color: var(--fh-sev-emerg); }
+.fh-dash-msev.sev-crit, .fh-dash-msev.sev-err { color: var(--fh-sev-high); }
+.fh-dash-mhost { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fh-dash-mtext { overflow-wrap: anywhere; }
+
+/* Every chart has a table twin, so no value hides behind a hover. */
+.fh-dash-table summary { cursor: pointer; color: var(--fh-accent-ink); font-size: calc(var(--fh-fs) * 0.88); margin-top: 6px; }
+.fh-dash-table table { border-collapse: collapse; margin-top: 6px; font-size: calc(var(--fh-fs) * 0.88);
+  font-variant-numeric: tabular-nums; }
+.fh-dash-table th, .fh-dash-table td { padding: 2px 14px 2px 0; text-align: left; border-bottom: 1px solid var(--fh-line); }
+.fh-dash-table th { color: var(--fh-ink-mute); font-weight: 600; }
+
+.fh-tip { position: fixed; z-index: 120; pointer-events: none; max-width: 340px;
+  padding: 5px 8px; border-radius: 6px; border: 1px solid var(--fh-line);
+  background: var(--fh-panel); color: var(--fh-ink); box-shadow: 0 4px 14px var(--fh-shadow);
+  font-size: calc(var(--fh-fs) * 0.88); }
 
 /* ── Pane switcher ───────────────────────────────────────────── */
 /* Declared BEFORE the breakpoints that reveal it. Written after them, this
@@ -673,12 +936,38 @@ body.dark .fh-example:hover { color: var(--fh-accent); }
   .fh-window { display: none; }
 }
 
+/* Two dashboard columns on a mid-width screen. Declared before the 760px
+   block, which narrows it again to one. */
+@media (max-width: 1100px) {
+  .fh-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fh-dash-span3 { grid-column: span 2; }
+}
+
 @media (max-width: 760px) {
   .fh-main { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-  /* One pane at a time, chosen by the switcher. */
-  .fh-pane { display: none; }
+  /* One pane at a time, chosen by the switcher, so there is nothing to
+     resize. */
+  .fh-pane, .fh-resizer { display: none; }
   body[data-pane="devices"] #fh-device-pane,
   body[data-pane="collector"] #fh-log-pane,
   body[data-pane="side"] #fh-side-pane { display: flex; }
   .fh-paneswitch { display: flex; }
+  .fh-dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .fh-dash-span2, .fh-dash-span3 { grid-column: auto; }
+  .fh-dash-srow { grid-template-columns: minmax(0, 1fr) minmax(80px, 140px) 70px auto; gap: 8px; }
+  .fh-dash-msg { grid-template-columns: auto auto minmax(0, 1fr); }
+  .fh-dash-mtext { grid-column: 1 / -1; }
+}
+/* The switcher picks a pane, so it has nothing to do while the dashboard has
+   the screen. After the breakpoint above, which would otherwise win. */
+body[data-screen="dash"] .fh-paneswitch { display: none; }
+
+/* Nightshift's phone rule for the same control: the code box keeps its input,
+   and its accessible name, but drops the visible label. */
+@media (max-width: 720px) {
+  .fh-code-label { display: none; }
+}
+@media (max-width: 480px) {
+  .fh-company-full { display: none; }
+  .fh-company-short { display: inline; }
 }

@@ -9,6 +9,12 @@ Usage (from testing/, or with a path to it):
 CODE : an environment code, default FH1-3400000AA (fixed, for repeatable
        diffs). Anything starting with FH is treated as a code.
 step : any of
+    dash         show the dashboard (every environment opens on it)
+    company      open the Company Info briefing
+    collector    show the collector panes; the steps that need them do this
+    range:<k>    pick a dashboard time range: all, 4h, 1h, 15m
+    drill:<n>    press the nth dashboard drill down (0 based, document order)
+    drag:<s>:<dx> drag splitter dev or side by dx pixels
     query:<q>    type a query and run it
     grid         switch the collector to the decoded grid
     raw          switch back to the raw wire line
@@ -20,8 +26,8 @@ step : any of
     tab:<name>   detail, console or context
     help         open the query reference
     menu         open the hamburger
-    popout:<n>   open the hamburger and expand a submenu (scale, settings, more)
-    act:<n>      open the hamburger and click a row (share, help, about, started)
+    popout:<n>   open the hamburger and expand a submenu (scale, settings, docs)
+    act:<n>      open the hamburger and click a row (share, about)
     sub:<p>/<a>  expand submenu <p> and click row <a> inside it
     welcome      keep the first-run card up (otherwise dismissed)
     dark         dark theme
@@ -73,8 +79,18 @@ def run(code, steps, out=OUT, width=1600, height=1000):
         page.on("pageerror", lambda e: msgs.append("pageerror: %s" % e))
 
         page.goto(APP.as_uri() + "#" + code)
-        page.wait_for_selector("#fh-log-rows", timeout=10000)
+        # The dashboard is the opening screen, so wait for a world rather than
+        # for the log pane, which starts hidden behind it.
+        page.wait_for_function("() => window.Firehose && Firehose.ui && Firehose.ui.state() && Firehose.ui.state().w",
+                               timeout=10000)
         page.wait_for_timeout(500)
+
+        def collector():
+            if page.evaluate("() => Firehose.ui.state().screen") != "collector":
+                page.click("#fh-dash-btn")
+                page.wait_for_timeout(150)
+        NEEDS_PANES = ("query:", "grid", "raw", "fmt", "follow", "device:", "dev:", "row:", "tab:",
+                       "help", "filter:", "build:", "drag:")
 
         # Every harness run is a fresh browser profile, so the first-run card
         # is always up and would sit over every subsequent step. Dismiss it
@@ -85,7 +101,34 @@ def run(code, steps, out=OUT, width=1600, height=1000):
                 page.wait_for_timeout(150)
 
         for s in steps:
-            if s.startswith("query:"):
+            if s.startswith(NEEDS_PANES):
+                collector()
+            if s == "dash":
+                if page.evaluate("() => Firehose.ui.state().screen") != "dash":
+                    page.click("#fh-dash-btn")
+            elif s == "collector":
+                collector()
+            elif s == "company":
+                page.click("#fh-company-btn")
+            elif s.startswith("range:"):
+                page.click('#fh-dash [data-dash-range="%s"]' % s[6:])
+            elif s.startswith("drill:"):
+                hits = page.query_selector_all("#fh-dash [data-dash-query]")
+                n = int(s[6:])
+                if len(hits) > n:
+                    hits[n].click()
+                else:
+                    msgs.append("no drill down at index %d (dashboard has %d)" % (n, len(hits)))
+            elif s.startswith("drag:"):
+                which, dx = s[5:].split(":", 1)
+                box = page.locator("#fh-resize-%s" % which).bounding_box()
+                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + int(dx) / 2, y, steps=4)
+                page.mouse.move(x + int(dx), y, steps=4)
+                page.mouse.up()
+            elif s.startswith("query:"):
                 page.fill("#fh-query", s[6:])
                 page.click("#fh-run")
                 page.wait_for_timeout(250)
@@ -194,7 +237,9 @@ def run(code, steps, out=OUT, width=1600, height=1000):
                 theme: document.body.classList.contains('dark') ? 'dark' : 'light',
                 modal: !document.getElementById('fh-modal').hidden,
                 deviceFilter: S.deviceFilter, devicesShown: S.deviceList.length,
-                builder: Firehose.builder.isOpen()
+                builder: Firehose.builder.isOpen(), screen: S.screen, range: S.dashRange,
+                panes: ['fh-device-pane', 'fh-log-pane', 'fh-side-pane'].map(function (id) {
+                  return Math.round(document.getElementById(id).getBoundingClientRect().width); })
               };
             }""")
         except Exception as ex:  # noqa: BLE001

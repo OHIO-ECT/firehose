@@ -41,8 +41,9 @@
   var ALPHA = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   var MAX_IDX = 539;
 
-  // Live settings. Module scope, never persisted: reopening a code starts the
-  // environment fresh, so nobody accumulates state across reloads.
+  // Live settings. Module scope, never persisted: the code carries them, so
+  // reopening a code reapplies them (and resume.js keeps only the work on
+  // top of an environment, never these).
   var g = {
     scaleIdx: 1,        // Small
     familyIdx: 0,       // infrastructure

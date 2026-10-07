@@ -155,10 +155,11 @@ most likely to break.
   `Firehose` namespace, not ES modules.
 - **Script order is dependency order.** A lower module never reaches up.
 - **Theming is token-only.** See section 5.
-- **Firefox reload resets to defaults**, clearing only `firehose.*` keys by
-  name.
-- **Persistence is limited** to theme, high-visibility, faculty passphrase, and
-  the first-run welcome flag. Environment state is never persisted.
+- **Firefox reload resets to defaults**, clearing only the four `firehose.*`
+  preference keys by name; resume snapshots are left to be offered.
+- **Persistence is** theme, high-visibility, faculty passphrase, the first-run
+  welcome flag, and up to five resume snapshots of the work on top of an
+  environment (section 5). The world itself is never stored.
 - **No live syslog listener, no network egress, no real customer data.**
 - **Never an em dash or an en dash**, anywhere, including commit messages.
 - **No ellipsis on a label.**
@@ -180,7 +181,6 @@ most likely to break.
   here dilutes both tools.
 - Hacker-movie theatrics. Two hundred thousand real log lines are pressure
   enough.
-- Persisting environment progress. Reopening a code starts fresh.
 
 ---
 
@@ -264,7 +264,7 @@ carries an index tie-break. Firehose sorts on `tStated`, and a busy device
 emitting several lines in the same millisecond is normal, so ties are common
 rather than rare.
 
-### Scale, family, and fault count are mixed into the seed; the toggles are not
+### Tier, family, and fault count are mixed into the seed; the toggles are not
 
 `rng.mix(seed, scaleIdx, familyIdx, faultCountIdx)` folds the three values that
 genuinely change world shape into the world seed before generation. `hintsBit`
@@ -337,7 +337,7 @@ Range 0 to 539 in two base36 characters, leaving 756 reserved values.
 **Why:** Ported from `nightshift/src/codes.js:70-72`, which rejects a tier index
 beyond the shipped table rather than clamping it.
 
-**How to apply:** A code minted by a future version that added a scale tier must
+**How to apply:** A code minted by a future version that added a tier must
 fail to load rather than quietly play at the wrong tier. A code that
 misdescribes its own world is worse than no code at all.
 
@@ -437,6 +437,87 @@ reach for a token instead. Measured after: 7.9:1 on every dark hover that
 had been 1.0:1, and the dark `.on` toggle went from 2.3:1 to 7.9:1 because
 `--fh-on-accent` replaced white on the lifted green.
 
+### Light is the default theme
+
+A first visit, and any visit after Clear Local Data, opens in Light whatever
+the operating system prefers. Auto and Dark are a press of Dark Mode away and
+are remembered once chosen.
+
+**Why:** User direction, 2026-10-07: "default theme is light". Nightshift and
+gHost Build already default to Light; Firehose had defaulted to Auto, so a
+student on a dark operating system met Firehose dark and Nightshift light.
+
+**How to apply:** `menu.js` falls back to `light` everywhere a theme is
+unknown, and the preference is written only by `setTheme`, never on load.
+That second half is why a stored `auto` is honoured here, where Nightshift
+reads one as unset: Nightshift wrote its preference back on every load before
+its own switch, so its stored `auto` recorded nothing anybody chose, and
+Firehose never did. The cycle stays the house order (auto to dark to light),
+so from Light a press goes to Auto first, as it does in Nightshift.
+
+### A refresh offers to resume; the world is never saved
+
+A refresh, a closed tab or a crash used to lose the work on top of an
+environment. Now the work is kept per code in `firehose.resume.<CODE>`, and
+opening that code again puts up a locked card, **Resume** or **Start fresh**.
+Hostbound's P4 is the model, and `src/resume.js` follows it field for field.
+
+**Why:** User direction, 2026-10-07: "much like the changes to hostbound that
+saved information locally I want to make that change to Nightshift and
+firehose so that a refresh of the browser doesn't restart the exercise."
+
+**How to apply:**
+
+- **Progress, never the world.** The code rebuilds the world byte-identically,
+  so a snapshot holds only what a student did: the query that last ran and an
+  unsubmitted draft, the history, the device filter, the selected device and
+  message, the screen, the view and format toggles, follow, the tab and pane,
+  the dashboard range and open tables, the splitter widths and the three
+  scroll positions. The query is run again on Resume, never restored from a
+  saved result.
+- **One gate.** `resume.vet` is the only reader and is type-restricted: a
+  wrong version, another code, another world (`model.fingerprint`, so a
+  generator change retires every old snapshot by itself), a row past the end,
+  a host not in the inventory or any malformed field discards the key. It
+  builds a clean copy field by field, so nothing unknown survives.
+- **Default elision.** `pack` writes only what differs from a fresh
+  environment and writes nothing when there is no progress: a query, a draft,
+  a device filter, a selection or leaving the dashboard. The history (which
+  carries between environments within a visit) and the layout ride along but
+  never trigger a save, so a refresh after moving a splitter offers nothing.
+- **Read at save time.** `app.js` saves 400 ms after any click, keystroke,
+  scroll or drag and at once on `pagehide` or a hidden tab, reading the state
+  as it stands through `ui.snapshot()`. No handler reports a change, so a path
+  added later is covered without anyone remembering to.
+- **Offered, never applied silently**, and nothing is saved while the card is
+  up, so leaving then keeps the snapshot. The welcome card never covers it.
+  Opening another code saves the one being left.
+- **Cap 5**, oldest pruned, only `firehose.resume.*` keys ever counted or
+  removed, because the origin is shared with every sibling.
+- **The Firefox reset leaves snapshots alone.** It still clears the four
+  preference keys, so the page opens at its defaults, which is what the house
+  rule asks; the snapshot is a choice offered on top, never applied. Bashquest
+  draws the same line for its resume records. Clearing them on a Firefox
+  reload would make the feature not exist there.
+- **Clear Local Data forgets every snapshot** and stops saving until another
+  environment opens, or the click that cleared would write the screen
+  straight back.
+- **A new per-environment field** goes into `resume.pack`, `resume.vet` and
+  `ui.restore` together, or it silently resets on Resume, and a format change
+  bumps `resume.VER`. Assignment mode (A2) decides in `app.resumeAllowed`
+  which runs may resume and whether an assignment's clock counts the time
+  away, as Hostbound's P5 does.
+- **Tested** by `testing/t_resume.js` (the gate, elision, the cap, the pause)
+  and `testing/resume.py` (real reloads over `file://` and HTTP, Resume,
+  Start fresh, a draft, two environments, a tampered fingerprint, Clear Local
+  Data, and a Firefox user agent).
+
+**Superseded rule (history, 2026-08-15 to 2026-10-07):** "Persistence is
+limited to theme, high-visibility, faculty passphrase, and the first-run
+welcome flag. Environment state is never persisted", and under Rejected,
+"Persisting environment progress. Reopening a code starts fresh." Reversed by
+the direction above.
+
 ### The hamburger drawer is ENE's, and its submenus pop out to the left
 
 The main menu is a body-level `.dropdown-drawer` positioned against the
@@ -453,19 +534,28 @@ drawer at `button.bottom + 4` and `right: 16px`; submenu at
 only when it would otherwise run off the bottom of the window.
 
 The rows are ordered the way ENE orders its drawer: **actions first**
-(New Environment, Scale, Load Code), then a single `Share` section heading,
+(New Environment, Tier, Load Code), then a single `Share` section heading,
 then a **Settings** submenu holding the display preferences with the
-destructive row last, then the reference and credits rows (Query Reference,
-Getting Started, Documentation, About). The principle is that a menu is read
-top to bottom by somebody who already knows what they want, so things done
-often sit above things read once, and About is the last row.
+destructive row last, then a **Docs** submenu holding everything there is to
+read (Getting Started, Query Reference, and a new-tab link per guide plus the
+docs index), then About. The principle is that a menu is read top to bottom by
+somebody who already knows what they want, so things done often sit above
+things read once, and About is the last row.
 
-**Two places this differs from ENE, both on instruction.** ENE keeps its Dark
-Mode toggle at the top level; here the display preferences and Clear Local Data
-are inside Settings. And ENE hides Getting Started, Docs and About behind a
-`More` flyout; here they are top-level rows, because a submenu that exists only
-to hold three links is a click in front of the two things a new student most
-needs to find.
+**One place this differs from ENE, on instruction.** ENE keeps its Dark Mode
+toggle at the top level; here the display preferences and Clear Local Data are
+inside Settings. Docs is Nightshift's flyout: user direction, 2026-10-07, "Move
+all Documentation to a Docs sub menu entry. Like Nightshift." The guides are
+real `<a target="_blank">` rows, which a popup blocker never catches the way it
+can catch a scripted `window.open` from `file://`, so the old modal fallback
+for a blocked Documentation tab went with the row it served.
+
+**Superseded rule (history, 2026-08-15):** Getting Started, Query Reference,
+Documentation and About were top-level rows, "because a submenu that exists
+only to hold three links is a click in front of the two things a new student
+most needs to find." Reversed 2026-10-07 by the instruction above; Getting
+Started is still the first thing a new student sees, because it opens by itself
+on first use.
 
 **Why:** User instruction, 2026-08-15, over four messages: "make main menu
 visually match ENE main menu", "main menu drawers should pop out to the left
@@ -479,7 +569,8 @@ positioning comes from ENE's `toggleHamburgerDrawer` and `positionPopout` in
 keeping: both solved the horizontal question and let the vertical one fall out
 of it. Anchoring the drawer's top to the BUTTON put it at y=8 over the toolbar.
 Top-aligning every submenu to the DRAWER detached it from the row it came from,
-so clicking Scale opened a panel nowhere near Scale. **The two axes are
+so clicking Tier (then labelled Scale) opened a panel nowhere near it. **The
+two axes are
 separate decisions.** Horizontally a submenu opens left because that is the
 side with room; vertically it starts at its parent row because it is a
 continuation of that row.
@@ -530,6 +621,175 @@ ENE rather than invented.
 Firehose deliberately does **not** use `iz.css`'s `.ect-nav-menu`, which is a
 dark green panel of links. The shared sheet is still linked for the brand
 palette. Do not reintroduce the link-panel styling on this menu.
+
+### The toolbar's shared controls match Nightshift's
+
+Where the two toolbars carry the same kind of control, Firehose's is built to
+Nightshift's measurements: the bar (`0 16px`, 46px plus the 2px rule, so 48px
+here where boxes are border-box), the 24px brand mark, brand text at 1.4 times
+the type size, the code box (outlined 2px at 6px radius, the label inside the
+border, a transparent 14ch mono input), the outlined buttons (Dashboard,
+Company Info and End shift there; Dashboard, Company Info and New here: 2px,
+6px radius, `6px 14px`, bold), and the hamburger (Putnam on light, muted ink on
+dark, 1.25rem). Code box and buttons share one height, `--fh-tb-h`,
+Nightshift's `--ns-tb-h` formula. Company Info shortens to Info below 480px,
+as Nightshift's does at its own narrow width.
+
+The received-count readout pill that stood beside the code box was removed on
+2026-10-07 (user: "Remove "X received" box from title bar"); the dashboard's
+Messages received tile and the Collector pane's own meta carry the count.
+Toolbar hovers are Nightshift's too: a Sycamore wash on light, the accent
+filled on dark. Below 720px the code box drops its visible label, as
+Nightshift's does.
+
+**Why:** User instruction, 2026-10-07: "I want the Firehose top bar to match
+the Nightshift top bar in theme and overlapping layout", clarified as "overlapping
+as in they have some of the same option buttons". The controls in common are
+what match; each app keeps its own content (Nightshift's speed pills and
+pulldowns, Firehose's tier readout and window pill) and its own narrow-screen
+behaviour.
+
+**How to apply:** Measured, not eyeballed: every listed property was compared
+as computed style against the live Nightshift page in both themes and matches,
+except the dark hover text (`--fh-on-accent` `#0b1a14` against Nightshift's
+`#06120e`) and the dark hamburger hover, which uses Firehose's brighter dark
+Marigold. New colour differences between themes go through the four toolbar
+tokens (`--fh-tb-hover`, `--fh-tb-hover-ink`, `--fh-tertiary-hover`,
+`--fh-tertiary-ink`) rather than `body.dark` overrides. The code input is
+`content-box` on purpose: under this sheet's border-box default its padding
+came out of the 14ch and clipped the last character of a code. If Nightshift's
+bar changes, re-measure rather than copy by eye.
+
+### The dashboard opens every environment, and every panel is a search
+
+`src/dash.js` draws a SIEM-style dashboard in the panes' place, and every
+environment opens on it. The toolbar's first button names where a press goes:
+Collector from the dashboard, Dashboard from the panes. Key indicators across
+the top, then volume and warnings over time, severity, the hosts with the most
+errors, apps, roles, sites, authentication failures, log source health and the
+latest errors, all scoped by one row of range chips (whole window, 4 hours, 1
+hour, 15 minutes).
+
+**Why:** User direction, 2026-10-07: "add a dashboard that will be the default
+page that loads", pointing at Google SecOps, Splunk Enterprise Security and
+CyberSilo for what a SIEM dashboard holds. Those references agree on the shape
+(key indicators on top, volume and severity over time, top-N breakdowns,
+source health) and, in Chronicle's and Splunk's case, on every widget being a
+query you can open. That last property is what keeps a dashboard from undoing
+the lesson: it shows the language rather than replacing it.
+
+**How to apply:**
+
+- **Every number is a search's answer, and proved so.** Each tile, bar, column
+  and card prints its query and opens it in the collector when pressed, by
+  writing it into the box and running it, exactly as if typed. `dash.js`
+  counts in one pass for speed; `testing/t_dash.js` runs every printed query
+  through the engine at every range and fails on any difference. A new panel
+  ships with its query and its line in that harness, or not at all.
+- **Columns are wall-clock bins with `[from, to)` edges**, the same edges
+  `between hh:mm hh:mm` uses, so a column's drill down returns exactly its
+  count, and `| rate Nm` buckets the same way. Bins are whole minutes; an
+  unaligned window would break that, and the per-column check in the harness
+  would catch it.
+- **Untagged messages are a group**, `(no app tag)`, opened with `app=""`,
+  because the printed `count by app` counts them. The harness caught the
+  panel leaving them out and disagreeing with its own search.
+- **Reads only the received stream and the inventory.** Nothing in
+  `dash.js` may read the truth array, a fault, a herring or an answer key. The
+  host-level panels (errors by host, auth failures by host) are each one help
+  card example away today; **review them when the fault library lands**, as
+  Nightshift kept host rankings off its dashboard because they pointed at the
+  incident. The quiet-devices tile is a count that opens `| silence 30m`; it
+  names nobody, and invariant 7 keeps benign quiet devices in every world.
+- **Colour has a job each.** One accent for every single-series mark. The
+  stacked chart's two bands (error and worse, warning) use
+  `--fh-chart-err` and `--fh-chart-warn`, run through the dataviz palette
+  validator against this sheet's light and dark panels; the log pane's
+  severity colours failed as fills and are not reused. Every chart has a table
+  twin, and every tooltip value is also in a table or on the bar.
+- **Drawn at the width shown.** `ui.js` draws, measures the chart box and
+  redraws once if the width moved, so axis text stays 11px; the model is kept
+  per environment and range, so a repaint is drawing only. Measured: 32 ms
+  for the model over 672,131 events at Firehose tier.
+
+### The company briefing states structure, never behaviour
+
+`src/company.js` is the briefing behind the toolbar's **Company Info** button
+and the Docs row **Company and Network**, Nightshift's `infra.js` in Firehose's
+terms: the company, a map of how each site's logs reach the collector (through
+its relay or straight across), a map of the busiest site from the provider to
+the access layer, the address plan, every device role with makers, formats,
+facilities and what it logs, transports, wire formats, naming conventions and
+service accounts. Generated from the world, so every code gets its own.
+
+**Why:** User direction, 2026-10-07: "Like Nightshift add a Company button that
+provides info, maps and details about the company being shown." Nightshift's
+rule for its own briefing carries over whole: it says what exists and where,
+never a schedule, a change, an owner or anything a red herring is settled by,
+because those belong to the context registers where finding them is the work.
+
+**How to apply:**
+
+- **Inventory only.** Everything it shows is already in the device list; it
+  only lays it out. `testing/t_company.js` hands it a world whose faults,
+  herrings, context registers, collector projection and truth throw when read.
+  A new section that needs any of those is a section that does not belong.
+- **"What it logs" comes from `baseline.MIX`**, kinds of message per role,
+  never rates or times. When a fault or a role adds a message kind, add it
+  here only if it is part of normal chatter.
+- **Site timezones are shown** because the student guide names the inventory
+  as where the timezone trap is settled; the briefing is that record laid out.
+  Relays are explained as the one place a message is handled twice, which the
+  traps section of the student guide already teaches.
+- **The maps wrap to their columns.** Six sites at Firehose tier leave about
+  140px a column, so a site's lines are wrapped by character budget and the
+  direct label shortens; checked by screenshot at every tier and by the
+  harness's no-empty-label and grammar checks ("1 devices" and friends).
+- **The collector lives on the management network, `10.<org>.250.10`.** It
+  was at `10.<org>.0.10`, which is also the primary site's first device, so
+  the briefing (and the Detail pane before it) showed two machines at one
+  address. Moved 2026-10-07 on instruction ("fix the collector address"),
+  knowing it changed the `Logging to host` line, and so the fingerprint, of
+  every environment; nothing was graded yet. Sites stop at `.191.255` and
+  every generated neighbour, peer and client address stays inside its
+  device's /24, so nothing reaches the top of the /16. Keep it that way: a
+  new address generator stays inside a site, and `t_world.js` (G6) fails on
+  any line other than `Logging to host` that names the collector.
+
+### Panes resize, and the Collector takes the rest
+
+Two splitters sit in their own grid columns between Devices, Collector and
+Detail, ported from Nightshift. Dragging pins Devices and Detail to pixels and
+the Collector takes whatever is left, never less than 380px; double-click puts
+the stylesheet's split back, and arrow keys move a focused splitter.
+
+**Why:** User direction, 2026-10-07: "Panes should be resizeable."
+
+**How to apply:** The requested widths are remembered and the drawn widths are
+fitted to the window, Detail giving way before Devices, so shrinking a window
+and growing it back restores the layout. Kept in the resume snapshot with the
+rest of the work, never on its own.
+Below 760px one pane shows at a time and the splitters are hidden, so nothing
+there can be dragged. A `ResizeObserver` on the grid catches zoom and docked
+devtools, which fire no window resize.
+
+### The setting is called Tier; the code still says scale
+
+The menu row, the Share card and every guide call the setting **Tier**, the
+same word the toolbar readout ("Campus tier") and `model.TIERS` already used.
+The identifiers keep the older name: `scaleIdx`, `data-scale`, the popout key
+`scale`, `buildScalePopout`, `refreshScale` and the `fh-scale-*` ids.
+
+**Why:** User instruction, 2026-10-07: "Rename "Scale" to Tier". The menu said
+Scale while everything around it said tier, so a student met two words for one
+setting.
+
+**How to apply:** Anything a person reads says Tier. Leave the identifiers
+alone unless the whole set moves in one change: `scaleIdx` is part of the
+share-code packing in `codes.js` and `rng.mix`, and every harness mints codes
+with it, so a partial rename buys nothing visible and risks a code that no
+longer means what it did. History in `TODO.md` Done rows still says Scale where
+that was the label at the time.
 
 ### The filter builder writes text; it never filters
 
@@ -587,33 +847,44 @@ every time it is used.
   ordinary spaces inside an `<option>`, which ran the field name into its
   description; padded, the mono font lines the columns up.
 
-### The About box is DigSite's, and Getting Started shows once on first use
+### About is the standard ECT About box, and Getting Started shows once on first use
 
-The About box follows DigSite's shape: the app name as a heading, one bold
-sentence of thesis, the Izzy line paired with a plain statement of what does
-and does not leave the machine, the author byline over the school and a link to
-the university, then a muted copyright line last.
+About is the standard ECT About box (user direction, 2026-10-07: Nightshift's
+About box is the standard for every ECT app, and every other app matches it).
+`src/iz-about.js` is a byte-for-byte copy of the canonical file in Nightshift
+(`W:\tools\nightshift\src\iz-about.js`, repo OHIO-ECT/nightshift); never edit
+the copy here, recopy it when the canonical one changes. It brings its own
+overlay, frame, CSS and exits (the icon, Close, the backdrop, Escape), so it
+does not use the shared `#fh-modal`. `menu.js` holds the content in `var ABOUT`
+and opens it with `showAbout()`, which lazy-loads the script if a cached page
+lacks the tag. The text is the old card's: the thesis split into the line under
+the name ("Centralized logging and correlation") and the opening sentence ("No
+single machine knows what happened."), then the Izzy line with what does and
+does not leave the machine. The box reads dark mode from `body.dark` by itself;
+`hiVis` and `fontSize` (the `--fh-fs` token) are passed so High Visibility
+scales it.
 
-Getting Started opens automatically on first use, gated on the
-`firehose.welcome` key, and sits first on the menu ever after. It ends in a row
-of clickable example queries.
+Getting Started opens automatically on first use as **Welcome to Firehose**,
+gated on the `firehose.welcome` key, and is the first row of the Docs submenu
+ever after. Since 2026-10-07 it follows Nightshift's card (user: "Current
+Getting started is bland. See Nightshift for reference."): a hero line with the
+thesis, three idea cards (severity runs backwards, two clocks, absence is
+evidence), where you start (the Dashboard), the Collector's panes, a numbered
+first five minutes, then the tiers, the grammar and the guides folded under
+`<details>`. Every example is an inline chip that runs in the Collector, from
+over the dashboard as well, because a query run from a card should land where
+it runs.
 
 **Why:** User instruction, 2026-08-15: "Create a Getting Started window, show it
-upon first use of the app, and list it in the Main menu", then "make about box
-match DNSDance". No `dnsdance` directory exists anywhere on the share; "The DNS
-Dance" is DigSite's signature view, so DigSite is what was matched.
+upon first use of the app, and list it in the Main menu". The About box was
+first matched to DigSite's (2026-08-15, "make about box match DNSDance"); that
+shape was retired on 2026-10-07 for the standard box.
 
-**How to apply:** One line is deliberately **not** copied. DigSite's About reads
-"Copyright 2026 Douglas R. Bowie. All rights reserved.", which contradicts the
-house MIT `LICENSE` sitting in the same directory and naming Ohio University -
-ECT Department. Firehose keeps its About consistent with its own LICENSE, and
-the discrepancy is raised in `TODO.md` under Notes rather than settled quietly.
-If the LICENSE is the thing that should move, move both together.
-
-The Scripps College of Communications line is carried alongside the McClure one,
-because an application that omits the ECT header band owes the full attribution
-somewhere and this modal is where the standard puts it. Do not drop it while
-matching a sibling that has a header band to carry it instead.
+**How to apply:** The license sentence is the box's default, "MIT License.",
+under "Ohio University, ECT Dept.", which matches the house MIT `LICENSE`; if
+the LICENSE ever moves, pass the new short name as `license`. The box carries
+the Scripps College and McClure School attribution itself, which this app owes
+because it omits the ECT header band. Do not hand-build a second About.
 
 ### The docs are ENE-shaped and the tables of contents are audited
 
@@ -690,6 +961,8 @@ scratch copy tests itself. Scratch, and the screenshot, go in `w:\tools\fhdev`.
 - `testing/jsrun.py` loads the shipped `src/*.js` into a blank headless page and
   evaluates a `t_*.js` script against them, so the tests exercise the actual
   shipped code rather than a port of it.
+- `testing/resume.py` reloads the real page over `file://` and HTTP and
+  checks that the work comes back (U15).
 - `testing/shot.py` loads `index.html` over `file://`, runs a scripted
   interaction, writes `fhshot.png` to `w:\tools\fhdev`, and prints console errors. **Then read the
   PNG.** Do not ask the user for a screenshot of something that can be rendered.
@@ -891,33 +1164,44 @@ removes, or re-sizes a row. It applies to `Done` as well as to `Remaining`.
 edited together or they drift. When summarizing the table in chat, use the same
 five columns in the same order rather than grouping by size under headings.
 
-### Report TODO state as Done, then current, then notes and next steps
+### Report TODO state as recent Done, then current, then notes and next steps
 
 `TODO.md` sections run `Done`, `Remaining`, `Notes`, `Suggested next steps`, in
-that order, and **any report of TODO state in chat uses the same order**.
+that order. **A report of TODO state in chat opens with a short summary of the
+last few rows completed, never the whole Done table**, then the Remaining
+table, then the notes and the suggested next steps.
 
-**Nothing comes before the Done table.** No summary sentence, no "here is what
-shipped", no status preamble. The Done table is the opening.
+"The last few" means the most recently landed, three to five of them, judged by
+git history or the dates in the rows, not by their place in the table, which is
+sorted by size. One line each is enough. The full Done table appears only when
+the user asks for it.
 
-**Why:** User explicit standing rule, 2026-08-15, recorded in
-`nightshift/CLAUDE.md` section 10: "ALWAYS show Done first, then table of
-current, last show any notes along with suggestions of next steps." It was
-restated verbatim the same day after a report opened with a one-line summary
-above the Done table, which is why the no-preamble sentence is written out
-separately rather than left implied. Restated a third time to this project on
-the same day, immediately after the instruction to build `TODO.md` like ENE's:
-"with TODO ALWAYS show Done first, then table of current, last show any notes
-along with suggestions of next stesp". Three statements in one day is the
-strongest signal in either project's history, and it is the reason this rule
-outranks ENE's own section order.
+**Why:** User explicit instruction, 2026-10-07: "when showing todos don't list
+all the Done. Just summarize the last few that have been completed then show
+remaining and then notes and suggested next steps", restated to this project
+the same day: "showing todos should not show full done table. Update to current
+rules to only show done summary." It replaces the 2026-08-15 rule below, which
+put the whole Done table first; the order of the three parts is unchanged.
+Nightshift's section 13 carries the same rule.
 
-**How to apply:** The word is ALWAYS, so it governs a one-line status answer as
-much as a full dump, and it applies whether or not the user asked for the todos.
-This reorders and renames the four sections given in `w:\tools\CLAUDE.md`
-(`Remaining`, `Deferred`, `Done`, `Suggested next pick`); the content of each is
+**Superseded rule (history, 2026-08-15):** "ALWAYS show Done first, then table
+of current, last show any notes along with suggestions of next steps", stated
+three times that day, with "nothing comes before the Done table" written out
+after a report opened with a summary line above it. Replaced 2026-10-07: a
+whole Done table opening a report (52 rows, in Nightshift's case) buried the
+part that was being asked about.
+
+**How to apply:** Still nothing ahead of the recent-Done summary: no status
+preamble. It governs a one-line status answer as much as a full report, and it
+applies whether or not the user asked for the todos: what landed lately, then
+what is open as a table, then the notes and the recommended picks. A declined
+or deferred item is never offered as a next step. This reorders the four
+sections given in `w:\tools\CLAUDE.md` (`Remaining`, `Deferred`, `Done`,
+`Suggested next pick`) and renames two of them; the content of each is
 unchanged, and `Deferred` rows live under `Notes` with their reason.
-`Suggested next steps` argues from dependency and payoff, never from difficulty,
-since the umbrella rule against a hardest-first build order still stands.
+`Suggested next steps` argues from dependency and payoff, never from
+difficulty, since the umbrella rule against a hardest-first build order still
+stands.
 
 ### Milestones stop and report
 
@@ -927,4 +1211,5 @@ Six milestones. Stop at the end of each, report state, and wait.
 report state, and wait."
 
 **How to apply:** Do not roll into the next milestone because the current one
-finished early. The report follows the Done-first rule above.
+finished early. The report follows the reporting rule above: recent Done
+first, then what is open, then notes and next steps.

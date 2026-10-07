@@ -1,9 +1,11 @@
 /*
  * Firehose interaction: every handler and all mutable state.
  *
- *   init(w) ......... take a freshly built world and draw everything
- *   runQuery(src) ... parse, run, paint, diagnose
- *   state() ......... the session object, for the dev harness
+ *   init(w) ............ take a freshly built world and draw everything
+ *   runQuery(src) ...... parse, run, paint, diagnose
+ *   showScreen(name) ... 'dash' or 'collector'; every environment opens on dash
+ *   openQuery(q, row) .. run a query in the collector, optionally decoding a row
+ *   state() ............ the session object, for the dev harness
  *
  * THE SPLIT WITH render.js IS DELIBERATE. render.js is pure and returns or
  * fills DOM; this file owns every piece of state and every listener. That
@@ -15,13 +17,14 @@
  * re-binds on repaint, so a repaint cannot leak listeners. Buttons carry
  * data-action; rows and tabs carry purpose-named attributes.
  *
- * SESSION STATE IS NEVER PERSISTED. Reopening a code starts the environment
- * fresh, so nobody accumulates findings across reloads.
+ * SESSION STATE LIVES HERE, AND ONLY resume.js KEEPS IT. snapshot() reports
+ * the work on screen and restore() puts a vetted snapshot back (U15); nothing
+ * else in this file reads or writes storage.
  */
 (function (NS) {
   'use strict';
 
-  var model = NS.model, Q = NS.query, R = NS.render, BLD = NS.builder;
+  var model = NS.model, Q = NS.query, R = NS.render, BLD = NS.builder, DASH = NS.dash;
 
   var S = null;
 
@@ -56,7 +59,14 @@
       devRowHeight: sizeFromToken('--fh-devrow-h', 34),
       now: w.tEnd,
       tab: 'detail',
-      pane: (S && S.pane) || 'collector'
+      pane: (S && S.pane) || 'collector',
+      // Every environment opens on the dashboard (user direction, 2026-10-07).
+      // The range chips and the table twins are the reader's own choices, so
+      // they carry over to the next environment like the raw/grid view does.
+      screen: 'dash',
+      dashRange: (S && S.dashRange) || 'all',
+      dashTables: (S && S.dashTables) || {},
+      dashModel: null
     };
     if (first) wire();
     selectPane(S.pane);
@@ -80,6 +90,7 @@
     paintDevices();
     paintDetail();
     paintSide();
+    showScreen('dash');
     return w;
   }
 
@@ -90,8 +101,7 @@
     var w = S.w;
     $('fh-scale-tier').textContent = w.tier.name + ' tier';
     $('fh-scale-sub').textContent = w.org.name + ', ' + w.devices.length.toLocaleString()
-      + ' devices, ' + w.sites.length + ' site' + (w.sites.length === 1 ? '' : 's');
-    $('fh-received').textContent = w.n.toLocaleString() + ' received';
+      + ' device' + (w.devices.length === 1 ? '' : 's') + ', ' + w.sites.length + ' site' + (w.sites.length === 1 ? '' : 's');
     $('fh-code').value = w.code;
     $('fh-window').textContent = model.hhmm(w.t0, w.tzOffsetMin) + ' to '
       + model.hhmm(w.tEnd, w.tzOffsetMin) + '  ' + w.sites[0].tzLabel
@@ -346,11 +356,15 @@
       if (S.follow) scrollToEnd();
       return;
     }
+    if (action === 'toggle-dash') { showScreen(S.screen === 'dash' ? 'collector' : 'dash'); return; }
+    if (action === 'open-company') { NS.menu.showCompany(); return; }
     if (action === 'build-query') { toggleBuilder('query'); return; }
     if (action === 'build-devices') { toggleBuilder('devices'); return; }
     if (action === 'open-help') { NS.menu.modal('Query reference', R.helpCard()); return; }
     if (action === 'close-modal') { NS.menu.closeModal(); return; }
     if (action === 'new-environment') { NS.app.startEnvironment(NS.codes.randomCode()); return; }
+    if (action === 'resume-yes') { NS.app.resumeChoice(true); return; }
+    if (action === 'resume-no') { NS.app.resumeChoice(false); return; }
   }
 
   /*
@@ -373,9 +387,280 @@
     });
   }
 
+  // ---- dashboard and collector --------------------------------------------
+  /*
+   * Two screens share the space under the toolbar: the dashboard (dash.js)
+   * and the collector's three panes. Every environment opens on the
+   * dashboard (user direction, 2026-10-07). The toolbar button names where a
+   * press goes, as Nightshift's does: Collector from the dashboard, Dashboard
+   * from the panes. A cached index.html from before the dashboard has no
+   * container, and stays on the panes rather than throwing.
+   */
+  function showScreen(name) {
+    var dash = $('fh-dash'), btn = $('fh-dash-btn');
+    if (!dash || !DASH) name = 'collector';
+    S.screen = name;
+    BLD.close();
+    hideTip();
+    var on = name === 'dash';
+    if (dash) dash.hidden = !on;
+    $('fh-main').hidden = on;
+    document.body.setAttribute('data-screen', name);
+    if (btn) {
+      btn.textContent = on ? 'Collector' : 'Dashboard';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.title = on ? 'Go to the Collector: devices, the received stream, and the decoded message'
+        : 'Back to the dashboard: the environment at a glance';
+    }
+    if (on) paintDash();
+    else { applyPanes(); paintLogs(); paintDevices(); }
+  }
+
+  /*
+   * The model is computed once per environment and range and kept, so a
+   * repaint for a new width is drawing only. Charts are drawn at the width
+   * they are shown at: draw, measure the chart box, and redraw once if the
+   * width moved, which is Nightshift's way of keeping axis text at 11px.
+   */
+  var dashChartW = 0;
+  function paintDash() {
+    if (!S || S.screen !== 'dash' || !DASH || !$('fh-dash')) return;
+    var host = $('fh-dash');
+    if (!S.dashModel || S.dashModel.range.key !== S.dashRange) {
+      S.dashModel = DASH.model(S.w, { range: S.dashRange });
+    }
+    // An open table twin stays open across a repaint.
+    var dets = host.querySelectorAll('details[data-dash-table]');
+    for (var i = 0; i < dets.length; i++) S.dashTables[dets[i].getAttribute('data-dash-table')] = dets[i].open;
+    var top = host.scrollTop;
+    var draw = function () {
+      host.textContent = '';
+      host.appendChild(DASH.render(S.dashModel, { chartW: dashChartW, tables: S.dashTables }));
+    };
+    draw();
+    var box = host.querySelector('.fh-dash-chartbox');
+    var cw = box ? Math.floor(box.clientWidth) : 0;
+    if (cw > 0 && Math.abs(cw - dashChartW) > 4) { dashChartW = cw; draw(); }
+    host.scrollTop = top;
+  }
+
+  // First position of row r in a time-sorted result, or -1.
+  function indexOfRow(rows, r) {
+    var lo = 0, hi = rows.length;
+    while (lo < hi) { var mid = (lo + hi) >>> 1; if (rows[mid] < r) lo = mid + 1; else hi = mid; }
+    return (lo < rows.length && rows[lo] === r) ? lo : -1;
+  }
+
+  /*
+   * Every drill down goes through here: the query is written into the box
+   * and run, exactly as if it had been typed, so what the student sees in
+   * the collector is the panel's search and nothing hidden. A row, when
+   * given, is selected, scrolled to and decoded in Detail.
+   */
+  function openQuery(query, row) {
+    showScreen('collector');
+    selectPane('collector');
+    $('fh-query').value = query;
+    submitQuery();
+    if (row >= 0 && S.res && S.res.kind === 'rows') {
+      var idx = indexOfRow(S.res.rows, row);
+      if (idx >= 0) {
+        S.selectedRow = row;
+        var sc = $('fh-log-scroll');
+        sc.scrollTop = Math.max(0, idx * S.rowHeight - sc.clientHeight / 2);
+        paintLogs();
+        paintDetail();
+        selectTab('detail');
+      }
+    }
+  }
+
+  // The health card's rows filter the device list, in the device box's own
+  // grammar, so the student sees the term that did it.
+  function openDeviceFilter(text) {
+    showScreen('collector');
+    selectPane('devices');
+    $('fh-device-search').value = text;
+    setDeviceFilter(text);
+  }
+
+  // One tooltip for the whole dashboard, fed by data-tip. Text only.
+  function showTip(text, x, y) {
+    var tip = $('fh-tip');
+    if (!tip) return;
+    tip.textContent = text;
+    tip.hidden = false;
+    var r = tip.getBoundingClientRect();
+    var left = Math.min(window.innerWidth - r.width - 8, x + 14), top = y + 16;
+    if (top + r.height > window.innerHeight - 8) top = y - r.height - 12;
+    tip.style.left = Math.max(8, left) + 'px';
+    tip.style.top = Math.max(8, top) + 'px';
+  }
+  function hideTip() { var tip = $('fh-tip'); if (tip) tip.hidden = true; }
+
+  // ---- pane splitters -----------------------------------------------------
+  /*
+   * Nightshift's splitters, ported (user direction, 2026-10-07: "Panes should
+   * be resizeable"). Each one trades width between the two panes either side
+   * of it: the first between Devices and the Collector, the second between
+   * the Collector and Detail. A drag starts from the widths the panes are
+   * actually drawn at, so nothing jumps, and pins Devices and Detail to
+   * pixels; the Collector always takes the rest, because it is the work.
+   * Double-click either one to go back to the stylesheet's split; arrow keys
+   * move a focused splitter.
+   *
+   * The widths are what the reader asked for. applyPanes draws less than that
+   * when the window is too narrow to fit them beside COL_MIN, without
+   * forgetting the request, so shrinking the window and growing it back
+   * restores the layout. Kept across a refresh only inside the resume
+   * snapshot, with the rest of the work (U15).
+   */
+  var DEV_MIN = 180, SIDE_MIN = 220, COL_MIN = 380, KEY_STEP = 16;
+  var devW = null, sideW = null;
+
+  function clampPx(v, lo, hi) { return Math.max(lo, Math.min(v, hi)); }
+
+  function drawnPanes() {
+    return { d: $('fh-device-pane').getBoundingClientRect().width,
+      s: $('fh-side-pane').getBoundingClientRect().width };
+  }
+
+  // Width the three panes share: the grid's content box less both splitters.
+  function paneRoom() {
+    var main = $('fh-main'), cs = getComputedStyle(main);
+    return main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      - $('fh-resize-dev').offsetWidth - $('fh-resize-side').offsetWidth;
+  }
+
+  // Hidden on a narrow screen, where one pane shows at a time, and while the
+  // dashboard has the space.
+  function splittersShown() { return !!$('fh-resize-dev') && $('fh-resize-dev').offsetParent !== null; }
+
+  function applyPanes() {
+    var main = $('fh-main');
+    if (!$('fh-resize-dev')) return;
+    if (devW == null) {
+      main.style.removeProperty('--fh-devices-px');
+      main.style.removeProperty('--fh-side-px');
+    } else {
+      var d = devW, s = sideW;
+      if (splittersShown()) {
+        var over = d + s + COL_MIN - paneRoom();
+        var give = clampPx(over, 0, s - SIDE_MIN);
+        s -= give; over -= give;
+        if (over > 0) d = Math.max(DEV_MIN, d - over);
+      }
+      main.style.setProperty('--fh-devices-px', Math.round(d) + 'px');
+      main.style.setProperty('--fh-side-px', Math.round(s) + 'px');
+    }
+    if (!splittersShown()) return;
+    var dr = drawnPanes(), room = paneRoom();
+    [['fh-resize-dev', dr.d, 'Devices'], ['fh-resize-side', dr.s, 'Detail']].forEach(function (x) {
+      var el = $(x[0]);
+      el.setAttribute('aria-valuenow', String(room > 0 ? Math.round(100 * x[1] / room) : 0));
+      el.setAttribute('aria-valuetext', x[2] + ' pane ' + Math.round(x[1]) + ' pixels wide');
+    });
+  }
+
+  function setSplit(which, dx, from) {
+    if (which === 'dev') {
+      devW = clampPx(from.d + dx, DEV_MIN, paneRoom() - from.s - COL_MIN);
+      sideW = from.s;
+    } else {
+      devW = from.d;
+      sideW = clampPx(from.s - dx, SIDE_MIN, paneRoom() - from.d - COL_MIN);
+    }
+    applyPanes();
+    paintLogs();
+    paintDevices();
+  }
+
+  function wirePanes() {
+    if (!$('fh-resize-dev') || !$('fh-resize-side')) return;
+    [['fh-resize-dev', 'dev'], ['fh-resize-side', 'side']].forEach(function (x) {
+      var el = $(x[0]), which = x[1], drag = null;
+      el.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        BLD.close();
+        try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+        drag = { x: ev.clientX, from: drawnPanes(), id: ev.pointerId };
+        el.classList.add('dragging');
+        document.body.classList.add('fh-dragging-col');
+      });
+      el.addEventListener('pointermove', function (ev) {
+        if (drag && ev.pointerId === drag.id) setSplit(which, ev.clientX - drag.x, drag.from);
+      });
+      function endDrag() {
+        if (!drag) return;
+        try { el.releasePointerCapture(drag.id); } catch (e) {}
+        drag = null;
+        el.classList.remove('dragging');
+        document.body.classList.remove('fh-dragging-col');
+      }
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+      el.addEventListener('dblclick', function () { devW = sideW = null; applyPanes(); paintLogs(); paintDevices(); });
+      el.addEventListener('keydown', function (ev) {
+        var dx = ev.key === 'ArrowLeft' ? -KEY_STEP : (ev.key === 'ArrowRight' ? KEY_STEP : 0);
+        if (!dx) return;
+        ev.preventDefault();
+        setSplit(which, dx, drawnPanes());
+      });
+    });
+    // Zoom, a docked devtools panel and device emulation can resize the grid
+    // without a window resize event, so the grid itself is observed too.
+    // applyPanes is idempotent, so running twice is free.
+    if (window.ResizeObserver) new ResizeObserver(applyPanes).observe($('fh-main'));
+  }
+
   // ---- wiring -------------------------------------------------------------
   function wire() {
     BLD.init();
+    wirePanes();
+
+    // The dashboard: range chips, drill downs, and its one tooltip.
+    var dash = $('fh-dash');
+    if (dash) {
+      dash.addEventListener('click', function (ev) {
+        var r = ev.target.closest('[data-dash-range]');
+        if (r) { S.dashRange = r.getAttribute('data-dash-range'); paintDash(); return; }
+        var f = ev.target.closest('[data-dash-devfilter]');
+        if (f) { openDeviceFilter(f.getAttribute('data-dash-devfilter')); return; }
+        var qb = ev.target.closest('[data-dash-query]');
+        if (qb) {
+          var row = qb.getAttribute('data-dash-row');
+          openQuery(qb.getAttribute('data-dash-query'), row === null ? -1 : parseInt(row, 10));
+        }
+      });
+      // Chart columns are SVG, not buttons, so Enter and Space are wired here.
+      dash.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        var hit = ev.target.closest && ev.target.closest('rect[data-dash-query]');
+        if (!hit) return;
+        ev.preventDefault();
+        openQuery(hit.getAttribute('data-dash-query'), -1);
+      });
+      dash.addEventListener('pointermove', function (ev) {
+        var t = ev.target.closest && ev.target.closest('[data-tip]');
+        if (t) showTip(t.getAttribute('data-tip'), ev.clientX, ev.clientY);
+        else hideTip();
+      });
+      dash.addEventListener('pointerleave', hideTip);
+      // Focusing a column scrolls it into view, and that scroll must not take
+      // away the tooltip the focus just showed: a focused column keeps its
+      // tip, moved with it. Anything else hides on scroll.
+      function tipForFocus() {
+        var a = document.activeElement;
+        if (!a || !dash.contains(a) || !a.getAttribute || !a.getAttribute('data-tip')) return false;
+        var rc = a.getBoundingClientRect();
+        showTip(a.getAttribute('data-tip'), rc.left + rc.width / 2, rc.top);
+        return true;
+      }
+      dash.addEventListener('scroll', function () { if (!tipForFocus()) hideTip(); });
+      dash.addEventListener('focusin', tipForFocus);
+      dash.addEventListener('focusout', hideTip);
+    }
 
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-action]');
@@ -403,12 +688,13 @@
       $('fh-query').value = b.getAttribute('data-fix');
       submitQuery();
     });
+    // An example run from Getting Started or the help card lands in the
+    // collector even when the dashboard is up, because that is where it runs.
     $('fh-modal-body').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-example]');
       if (!b) return;
-      $('fh-query').value = b.getAttribute('data-example');
       NS.menu.closeModal();
-      submitQuery();
+      openQuery(b.getAttribute('data-example'), -1);
     });
 
     var logScroll = $('fh-log-scroll');
@@ -467,8 +753,10 @@
     window.addEventListener('resize', function () {
       S.rowHeight = sizeFromToken('--fh-row-h', 22);
       S.devRowHeight = sizeFromToken('--fh-devrow-h', 34);
+      applyPanes();
       paintLogs();
       paintDevices();
+      paintDash();
     });
   }
 
@@ -497,9 +785,90 @@
     $('fh-context-body').hidden = name !== 'context';
   }
 
+  /*
+   * U15: the work on screen, for resume.js to pack and to hand back. Read at
+   * save time rather than reported by each handler, so every path that
+   * changes the state (a typed query, a dashboard drill down, a fix button,
+   * a splitter) is captured without any of them having to remember to.
+   */
+  function snapshot() {
+    if (!S) return null;
+    var dash = $('fh-dash'), tables = {};
+    Object.keys(S.dashTables).forEach(function (k) { tables[k] = S.dashTables[k]; });
+    if (dash) {
+      var dets = dash.querySelectorAll('details[data-dash-table]');
+      for (var i = 0; i < dets.length; i++) tables[dets[i].getAttribute('data-dash-table')] = dets[i].open;
+    }
+    return {
+      query: S.query, draft: $('fh-query').value, history: S.history.slice(),
+      deviceFilter: S.deviceFilter, selectedRow: S.selectedRow, selectedHost: S.selectedHost,
+      screen: S.screen, view: S.view, forceFmt: S.forceFmt, follow: S.follow,
+      tab: S.tab, pane: S.pane, dashRange: S.dashRange, dashTables: tables,
+      devW: devW, sideW: sideW,
+      scrollLog: $('fh-log-scroll').scrollTop, scrollDev: $('fh-device-scroll').scrollTop,
+      scrollDash: dash ? dash.scrollTop : 0
+    };
+  }
+
+  /*
+   * Put a vetted snapshot back on top of a freshly built environment. Every
+   * field goes through the same functions a click would, so what comes back
+   * is drawn exactly as it was made; the query is RUN again, never restored
+   * from a saved result. Scroll positions wait a frame for the panes to have
+   * their height.
+   */
+  function restore(s) {
+    if (!S || !s) return;
+    S.history = (s.history || []).slice();
+    S.histBuf = null;
+
+    S.view = s.view || 'raw';
+    $('fh-log-view').textContent = S.view;
+    $('fh-log-view').classList.toggle('on', S.view === 'grid');
+    S.forceFmt = (S.w.tier.formatToggle && s.forceFmt != null) ? s.forceFmt : null;
+    $('fh-log-format').textContent = S.forceFmt === null ? 'as 5424' : 'as 3164';
+    $('fh-log-format').classList.toggle('on', S.forceFmt !== null);
+    S.follow = !!s.follow;
+    $('fh-log-follow').classList.toggle('on', S.follow);
+
+    S.dashRange = s.dashRange || 'all';
+    S.dashTables = {};
+    (s.dashTables || []).forEach(function (k) { S.dashTables[k] = true; });
+    // paintDash reads the open tables back out of the DOM before drawing, so
+    // the fresh environment's closed ones must not be there to be read.
+    if ($('fh-dash')) $('fh-dash').textContent = '';
+    devW = (s.devW != null) ? s.devW : null;
+    sideW = (s.sideW != null) ? s.sideW : null;
+
+    selectTab(s.tab || 'detail');
+    selectPane(s.pane || 'collector');
+    $('fh-device-search').value = s.deviceFilter || '';
+    setDeviceFilter(s.deviceFilter || '');
+    S.selectedHost = s.selectedHost || null;
+
+    $('fh-query').value = s.query || '';
+    runQuery(s.query || '');
+    S.selectedRow = (s.selectedRow >= 0) ? s.selectedRow : -1;
+    if ('draft' in s) $('fh-query').value = s.draft;
+
+    showScreen(s.screen || 'dash');
+    paintDevices();
+    paintDetail();
+    var put = function () {
+      $('fh-log-scroll').scrollTop = s.scrollLog || 0;
+      $('fh-device-scroll').scrollTop = s.scrollDev || 0;
+      if ($('fh-dash')) $('fh-dash').scrollTop = s.scrollDash || 0;
+      if (S.follow) scrollToEnd();
+      paintLogs();
+      paintDevices();
+    };
+    if (window.requestAnimationFrame) requestAnimationFrame(put); else put();
+  }
+
   NS.ui = {
     init: init, state: state, runQuery: runQuery, submitQuery: submitQuery,
     paintLogs: paintLogs, paintDevices: paintDevices, paintDetail: paintDetail,
-    selectTab: selectTab, handleAction: handleAction
+    paintDash: paintDash, showScreen: showScreen, openQuery: openQuery,
+    selectTab: selectTab, handleAction: handleAction, snapshot: snapshot, restore: restore
   };
 })(window.Firehose = window.Firehose || {});

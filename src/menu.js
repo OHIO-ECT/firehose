@@ -6,12 +6,16 @@
  *   modal(title, node) ..... open the shared modal
  *   setTheme / cycleTheme .. auto to dark to light and back
  *
- * PERSISTENCE IS FOUR KEYS AND NOTHING ELSE: firehose.theme, firehose.hivis,
- * firehose.faculty and firehose.welcome. Environment state is never persisted,
- * so reopening a code starts fresh and nobody accumulates findings across
- * reloads.
+ * PERSISTENCE IS FOUR PREFERENCE KEYS PLUS RESUME SNAPSHOTS: firehose.theme,
+ * firehose.hivis, firehose.faculty and firehose.welcome, and since U15 up to
+ * five firehose.resume.<CODE> snapshots of the work on top of an environment
+ * (resume.js). The world itself is never stored; its code rebuilds it.
  *
- * THE FIREFOX RESET CLEARS THOSE FOUR KEYS BY NAME. Every application on this
+ * THE FIREFOX RESET CLEARS THE FOUR PREFERENCE KEYS BY NAME, and leaves the
+ * resume snapshots alone: a snapshot is offered on load, never applied
+ * silently, so the page still opens at its defaults, which is what the rule
+ * asks; clearing them too would make a Firefox refresh lose the work, which
+ * is the thing U15 exists to stop. Every application on this
  * docroot shares an origin, so a broad localStorage.clear() would wipe
  * DigSite's and Nightshift's settings as well. That is a bug, not a shortcut,
  * and it is why the keys are listed out.
@@ -20,6 +24,12 @@
  * rather than in CSS, which is what lets styles.css declare the dark palette
  * exactly once. A prefers-color-scheme approach would need it written twice,
  * once for the explicit choice and once for auto, and the two copies drift.
+ *
+ * LIGHT IS THE DEFAULT (user direction, 2026-10-07), as in Nightshift and
+ * gHost Build. Nothing is stored until the user picks a theme, and a stored
+ * 'auto' is honoured: Firehose never wrote the preference back on load, so an
+ * 'auto' in storage is one somebody chose. The cycle is the house order, so
+ * from Light a press goes to Auto, then Dark, then Light again.
  */
 (function (NS) {
   'use strict';
@@ -33,7 +43,7 @@
   var NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
   var LABEL = { auto: 'Auto', dark: 'Dark', light: 'Light' };
 
-  var theme = 'auto';
+  var theme = 'light';
   var mq = null;
 
   function $(id) { return document.getElementById(id); }
@@ -71,18 +81,21 @@
   }
 
   function setTheme(t) {
-    theme = THEMES.indexOf(t) >= 0 ? t : 'auto';
+    theme = THEMES.indexOf(t) >= 0 ? t : 'light';
     set(TH_KEY, theme);
     applyTheme();
   }
 
-  function cycleTheme() { setTheme(NEXT[theme] || 'auto'); }
+  function cycleTheme() { setTheme(NEXT[theme] || 'light'); }
 
   function hiVisOn() { return document.documentElement.classList.contains('fh-hivis'); }
   function applyHiVis(on) {
     document.documentElement.classList.toggle('fh-hivis', !!on);
     refreshBadges();
-    if (NS.ui && NS.ui.state && NS.ui.state()) { NS.ui.paintLogs(); NS.ui.paintDevices(); }
+    if (NS.ui && NS.ui.state && NS.ui.state()) {
+      NS.ui.paintLogs(); NS.ui.paintDevices();
+      if (NS.ui.paintDash) NS.ui.paintDash();
+    }
   }
   function toggleHiVis() {
     var on = !hiVisOn();
@@ -91,16 +104,47 @@
   }
 
   // ---- the shared modal ---------------------------------------------------
-  function modal(title, node) {
+  // `wide` is for content that needs the room, the company maps; every other
+  // card keeps the reading width. `locked` is for a choice that must be made
+  // (the resume offer): no Close button, and Escape and the backdrop do
+  // nothing, so only the card's own buttons, which call closeModal(true),
+  // put it away.
+  var locked = false;
+  function modal(title, node, opts) {
+    locked = !!(opts && opts.locked);
+    $('fh-modal-close').hidden = locked;
     $('fh-modal-title').textContent = title;
     var body = $('fh-modal-body');
     body.textContent = '';
+    body.scrollTop = 0;
     if (typeof node === 'string') body.appendChild(el('p', null, node));
     else body.appendChild(node);
+    document.querySelector('#fh-modal .fh-modal-card').classList.toggle('fh-modal-wide', !!(opts && opts.wide));
     $('fh-modal').hidden = false;
-    $('fh-modal-close').focus();
+    if (locked) {
+      var first = body.querySelector('button');
+      if (first) first.focus();
+    } else {
+      $('fh-modal-close').focus();
+    }
   }
-  function closeModal() { $('fh-modal').hidden = true; }
+
+  /*
+   * The company and network briefing (company.js), drawn from the environment
+   * on screen, so it always describes the world being worked. Opened by the
+   * toolbar's Company Info button and by the Docs submenu, as Nightshift's is.
+   */
+  function showCompany() {
+    var st = NS.ui && NS.ui.state && NS.ui.state();
+    if (!st || !st.w || !NS.company) return;
+    modal('Company and network: ' + st.w.org.name, NS.company.render(st.w), { wide: true });
+  }
+  function closeModal(force) {
+    if (locked && !force) return;
+    locked = false;
+    $('fh-modal-close').hidden = false;
+    $('fh-modal').hidden = true;
+  }
   function modalOpen() { return !$('fh-modal').hidden; }
 
   // ---- menu ---------------------------------------------------------------
@@ -120,39 +164,77 @@
    *   actions first, unlabelled     what you came to the menu to DO
    *   one section heading           the only visual break
    *   Settings, as a submenu        preferences, and the destructive row last
-   *   reference and credits         read mid-task, then read once
+   *   Docs, as a submenu            everything there is to read
+   *   About                         read once, so last
    *
    * The principle is that a menu is read top to bottom by someone who already
    * knows what they want, so the things done often are above the things read
    * once. About is the last row on purpose.
    *
-   * TWO PLACES THIS DIFFERS FROM ENE, both on instruction. ENE keeps its Dark
-   * Mode toggle at the top level; here the display preferences and Clear Local
-   * Data are inside Settings. And ENE hides Getting Started, Docs and About
-   * behind a More flyout; here they are top-level rows, because a submenu that
-   * exists only to hold three links is a click in front of the two things a
-   * new student most needs to find.
+   * ONE PLACE THIS DIFFERS FROM ENE, on instruction: ENE keeps its Dark Mode
+   * toggle at the top level; here the display preferences and Clear Local
+   * Data are inside Settings. Docs is Nightshift's flyout (user direction,
+   * 2026-10-07: "Move all Documentation to a Docs sub menu entry. Like
+   * Nightshift."): Getting Started, the query reference, and a row per guide.
+   * It replaced the top-level reading rows of 2026-08-15.
    */
   var ITEMS = [
     { act: 'new', label: 'New Environment' },
-    { popout: 'scale', label: 'Scale', build: buildScalePopout },
+    // Labelled Tier, the word the toolbar and the guides use. The popout key,
+    // data-scale and scaleIdx keep the older name: scaleIdx is part of the
+    // share-code packing and every harness, so it is not renamed for a label.
+    { popout: 'scale', label: 'Tier', build: buildScalePopout },
     { act: 'load', label: 'Load Code' },
 
     { sec: 'Share' },
     { act: 'share', label: 'Share This Environment' },
 
     { popout: 'settings', label: 'Settings', build: buildSettingsPopout },
-    { act: 'help', label: 'Query Reference' },
-    { act: 'started', label: 'Getting Started' },
-    { act: 'docs', label: 'Documentation' },
+    { popout: 'docs', label: 'Docs', build: buildDocsPopout },
     { act: 'about', label: 'About' }
   ];
+
+  /*
+   * Docs, Nightshift's shape: the two in-app cards first, then the guides.
+   * The guides are real links that open in a new tab, so the environment on
+   * screen survives reading one, and a link a person clicks is never caught
+   * by a popup blocker the way a scripted window.open from file:// can be.
+   */
+  var GUIDES = [
+    { label: 'Student Guide', href: 'docs/student.html' },
+    { label: 'Faculty Guide', href: 'docs/faculty.html' },
+    { label: 'Maintainer Guide', href: 'docs/maintainer.html' },
+    { label: 'All Documentation', href: 'docs/index.html' }
+  ];
+
+  function buildDocsPopout(pop) {
+    pop.appendChild(makeRow({ act: 'started', label: 'Getting Started',
+      title: 'What Firehose is, what is on the screen, and your first five minutes' }));
+    pop.appendChild(makeRow({ act: 'help', label: 'Query Reference',
+      title: 'Every field, operator and stage, with examples to run' }));
+    pop.appendChild(makeRow({ act: 'company', label: 'Company and Network',
+      title: 'The same briefing as Company Info in the toolbar' }));
+    GUIDES.forEach(function (g) {
+      var a = el('a', 'drawer-item drawer-link');
+      a.href = g.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.setAttribute('role', 'menuitem');
+      a.setAttribute('data-link', '');
+      a.title = 'Opens in a new tab, so this environment stays open';
+      a.appendChild(el('span', null, g.label));
+      var mark = el('span', 'drawer-link-mark', '↗');
+      mark.setAttribute('aria-hidden', 'true');
+      a.appendChild(mark);
+      pop.appendChild(a);
+    });
+  }
 
   // Rows that live inside a popout. Declared separately so refreshBadges can
   // walk every toggle in the drawer without caring which level it sits on.
   var TOGGLES = [
     { act: 'theme', label: 'Dark Mode',
-      title: 'Auto, Dark, Light. Auto follows the operating system.',
+      title: 'Light, Auto, Dark. Light is the default; Auto follows the operating system.',
       state: function () { return LABEL[theme]; },
       on: function () { return isDarkActive(); } },
     { act: 'hivis', label: 'High Visibility',
@@ -175,7 +257,7 @@
   }
 
   /*
-   * The scale submenu. This is what a popout is for: five choices with a
+   * The Tier submenu. This is what a popout is for: five choices with a
    * sentence each, which as top-level rows would be five more lines on the
    * drawer and would push everything else off the bottom.
    */
@@ -290,8 +372,8 @@
    * then letting the vertical one fall out of it. Anchoring the drawer's top
    * to the BUTTON put it at y=8 and laid it over the toolbar; top-aligning
    * every submenu to the DRAWER detached it from the row it came from, so
-   * clicking Scale opened a panel nowhere near Scale. The two axes are
-   * separate decisions.
+   * clicking Tier (then labelled Scale) opened a panel nowhere near it. The
+   * two axes are separate decisions.
    *
    * Positioned at open time rather than nested in the toolbar, which IS ENE's
    * arrangement and is kept: nested, the drawer would be clipped by the header
@@ -304,7 +386,7 @@
   function menuOpen(on) {
     var d = $('fh-menu'), btn = $('fh-menu-btn');
     if (on) {
-      // Rebuilt on every open rather than only at boot, so the scale submenu
+      // Rebuilt on every open rather than only at boot, so the Tier submenu
       // marks the tier actually loaded and the pills read true after a code
       // has been swapped from the toolbar.
       buildMenu();
@@ -371,7 +453,7 @@
    * Anchoring to the row is the point: a submenu is a continuation of the row
    * it came from, so it has to start there or the connection is lost. Aligning
    * every submenu to the drawer's top instead was tried and was worse, because
-   * clicking Scale opened a panel nowhere near Scale.
+   * clicking Tier (then labelled Scale) opened a panel nowhere near it.
    *
    * Everything is measured after the popout is shown, because its size is not
    * known until it is laid out, and a submenu with no room on the left has to
@@ -440,12 +522,12 @@
 
     menuOpen(false);
     if (act === 'help') return modal('Query reference', NS.render.helpCard());
-    if (act === 'about') return modal('About', aboutCard());
-    if (act === 'started') return modal('Getting started', startedCard());
+    if (act === 'about') return showAbout();
+    if (act === 'company') return showCompany();
+    if (act === 'started') return modal('Getting Started', startedCard(false));
     if (act === 'share') return modal('Share this environment', shareCard());
     if (act === 'new') return NS.app.startEnvironment(NS.codes.randomCode());
     if (act === 'clear') return clearAllLocal();
-    if (act === 'docs') return openDocs();
     if (act === 'load') {
       var v = window.prompt('Environment code');
       if (v) NS.app.startEnvironment(v);
@@ -454,186 +536,220 @@
   }
 
   /*
-   * The guides open in a new tab, so a student comparing a doc against the
-   * collector does not lose the environment they are looking at. A popup
-   * blocker under file:// can refuse that silently, so the modal names the
-   * path as a fallback rather than leaving nothing to have happened.
-   */
-  function openDocs() {
-    var url = 'docs/index.html';
-    var win = null;
-    try { win = window.open(url, '_blank', 'noopener'); } catch (e) { win = null; }
-    if (win) return;
-    var f = document.createDocumentFragment();
-    f.appendChild(el('p', null, 'The documentation did not open in a new tab.'));
-    var p = el('p', null, 'Open it directly: ');
-    var a = el('a', null, url);
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    p.appendChild(a);
-    f.appendChild(p);
-    f.appendChild(el('p', 'fh-note',
-      'Some browsers block a new window opened from a page loaded over file://.'));
-    modal('Documentation', f);
-  }
-
-  /*
-   * Reset the preferences. Deliberately not behind a confirmation: it clears
-   * four keys, all of them a toggle away from being set again, and nothing
-   * about an environment is stored to lose. It carries the danger styling so
-   * it reads as the destructive row it is, and it says what it did.
+   * Reset the preferences and forget the saved work. Deliberately not behind
+   * a confirmation: the four preferences are a toggle away from being set
+   * again, and the environment on screen keeps its work in front of you; what
+   * goes is the ability to get it back after a refresh, and the saved work of
+   * other environments. Saving stays off until another environment opens, or
+   * the next click would write this one straight back. It carries the danger
+   * styling so it reads as the destructive row it is, and it says what it did.
    */
   function clearAllLocal() {
     clearLocal();
-    theme = 'auto';
+    if (NS.resume) NS.resume.clearAll();
+    theme = 'light';
     applyTheme();
     applyHiVis(false);
     var f = document.createDocumentFragment();
     f.appendChild(el('p', null,
-      'Theme is back to Auto and High Visibility is off.'));
+      'Theme is back to Light, High Visibility is off, and saved work is gone.'));
     f.appendChild(el('p', 'fh-note',
-      'Those, a faculty passphrase and a first-run flag are the only four things Firehose '
-      + 'stores. Environment state is never persisted, so reopening a code always starts it '
-      + 'fresh and there was nothing else here to clear.'));
+      'Firehose stores four preferences and, for the last few environments you worked in, '
+      + 'your queries and where you were, so a refresh can pick up where you left off. The '
+      + 'environment on screen is unchanged, but it will not be saved again until you open '
+      + 'another one.'));
     modal('Local data cleared', f);
   }
 
   // ---- modal content ------------------------------------------------------
   /*
-   * The About box, matched to DigSite's: app name as a heading, one bold
-   * sentence of thesis, the Izzy line paired with a plain statement of what
-   * does and does not leave the machine, the author byline over the school and
-   * the university, and a muted copyright line last.
-   *
-   * The Scripps line is carried here as well as the McClure one, because an
-   * application that omits the ECT header band owes the full attribution
-   * somewhere and this modal is where the standard puts it.
+   * About is the standard ECT About box (user direction, 2026-10-07:
+   * Nightshift's About box is the standard for every ECT app). It comes from
+   * src/iz-about.js, a byte-for-byte copy of the canonical file in Nightshift
+   * that is never edited here, and it brings its own frame, so it does not use
+   * the shared modal. The text is the old card's: the thesis split into the
+   * one line under the name and the opening sentence, then the Izzy line with
+   * what does and does not leave the machine. The box carries the Scripps and
+   * McClure attribution itself, and its license sentence is the default MIT
+   * one, which matches LICENSE. Dark mode is read from body.dark.
    */
-  function aboutCard() {
-    var f = document.createDocumentFragment();
-
-    f.appendChild(el('h2', null, 'Firehose'));
-
-    var thesis = el('p');
-    thesis.appendChild(el('b', null,
-      'Centralized logging and correlation. No single machine knows what happened.'));
-    f.appendChild(thesis);
-
-    f.appendChild(el('p', null,
+  var ABOUT = {
+    name: 'Firehose',
+    sub: 'Centralized logging and correlation',
+    about: [
+      'No single machine knows what happened.',
       'An Izzy Tool @ ECT. Every environment is entirely simulated and generated from its '
-      + 'share code. There is no live syslog listener, no network traffic of any kind, and no '
-      + 'real data: nothing leaves this machine.'));
+        + 'share code. There is no live syslog listener, no network traffic of any kind, and no '
+        + 'real data: nothing leaves this machine.'
+    ],
+    logo: 'images/ducky-small-canvas-clear-firehose.png',
+    ohioLogo: '../Ohio-Primary-Logo.png',
+    hiVis: function () { return hiVisOn(); },
+    fontSize: function () {
+      return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fh-fs')) || 13;
+    }
+  };
 
-    var by = el('p');
-    by.appendChild(document.createTextNode('Dr. Douglas R. Bowie'));
-    by.appendChild(el('br'));
-    by.appendChild(document.createTextNode(
-      'J. Warren McClure School of Emerging Communication Technologies'));
-    by.appendChild(el('br'));
-    by.appendChild(document.createTextNode('Scripps College of Communications'));
-    by.appendChild(el('br'));
-    var link = el('a', null, 'Ohio University');
-    link.href = 'https://www.ohio.edu';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    by.appendChild(link);
-    f.appendChild(by);
-
-    /*
-     * DigSite's line reads "Copyright 2026 Douglas R. Bowie. All rights
-     * reserved." Firehose does not copy that wording, because this repository
-     * ships the house MIT LICENSE naming Ohio University - ECT Department and
-     * an About box contradicting the file beside it is worse than a small
-     * inconsistency between two apps. Raised with the user rather than
-     * decided quietly; change both together if the LICENSE is the thing that
-     * should move.
-     */
-    f.appendChild(el('p', 'fh-attrib',
-      'Copyright 2026 Ohio University - ECT Department. MIT licensed.'));
-    return f;
+  // A page cached from before the iz-about.js tag still opens the box.
+  function showAbout() {
+    if (window.IzAbout) { window.IzAbout.show(ABOUT); return; }
+    var s = document.createElement('script');
+    s.src = 'src/iz-about.js';
+    s.onload = function () { if (window.IzAbout) window.IzAbout.show(ABOUT); };
+    document.head.appendChild(s);
   }
 
   /*
-   * The Getting Started window. Shown once on first use, and reachable from
-   * the top of the menu ever after.
+   * Getting Started (D10): the window a student meets first, shown once on
+   * first use as "Welcome to Firehose" and on the menu under Docs ever after.
    *
-   * Modelled on ENE's first-run card: a sentence of orientation, then a
-   * short section per thing the student has to know before the interface
-   * makes sense, then a run of clickable example queries so the first thing
-   * they do is run one rather than read about running one.
-   *
-   * Kept to what cannot be discovered by poking at the page. The full grammar
-   * is one click away under Query Reference and the guides are under
-   * Documentation; this card exists so nobody has to read either one first.
+   * Rebuilt on Nightshift's card (user direction, 2026-10-07: "Current Getting
+   * started is bland"), which works because it is ordered the way a first
+   * session runs: what the job is, where you start, what is on the screen,
+   * then a numbered first five minutes. Three idea cards carry the things
+   * that cannot be discovered by poking at the page, each with a query to run,
+   * and every example is a chip that runs in the Collector when pressed. The
+   * reference half (the grammar, tiers, guides) folds away under details, so
+   * the card reads short and still answers the second visit.
    */
-  function startedCard() {
+  function chip(q) {
+    var b = el('button', 'fh-example', q);
+    b.type = 'button';
+    b.setAttribute('data-example', q);
+    b.title = 'Run this in the Collector';
+    return b;
+  }
+
+  // A sentence with chips in it: strings are text, arrays are a chip each.
+  function line(tag, cls, parts) {
+    var p = el(tag, cls);
+    parts.forEach(function (x) {
+      if (typeof x === 'string') p.appendChild(document.createTextNode(x));
+      else if (x.b) p.appendChild(el('b', null, x.b));
+      else if (x.code) p.appendChild(el('code', null, x.code));
+      else p.appendChild(chip(x.q));
+    });
+    return p;
+  }
+
+  function startedCard(firstRun) {
     var f = document.createDocumentFragment();
+    var st = NS.ui && NS.ui.state && NS.ui.state();
+    var w = st && st.w;
 
-    f.appendChild(el('p', null,
-      'Firehose is a syslog collector. The centre pane holds messages that arrived over the '
-      + 'network from the devices on the left, and every one of them was generated from the code '
-      + 'in the toolbar.'));
+    if (firstRun) {
+      f.appendChild(el('p', 'fh-gs-lead',
+        'This opens once, the first time. It is always on the menu under Docs, then Getting Started.'));
+    }
 
-    f.appendChild(el('h3', null, 'The three panes'));
-    var panes = el('ul');
-    panes.appendChild(el('li', null,
-      'Devices, on the left. The inventory. The dot shows how recently the collector heard from '
-      + 'each one, so a device going quiet greys out on its own. Click one to filter the '
-      + 'collector to it.'));
-    panes.appendChild(el('li', null,
-      'Collector, in the middle. The received stream. raw shows the exact bytes that came off '
-      + 'the wire; grid decodes them into columns. This is where the work happens.'));
-    panes.appendChild(el('li', null,
-      'Detail, on the right. Click any message to decode it: the PRI arithmetic spelled out, '
-      + 'both timestamps, and the device that sent it.'));
+    var hero = el('div', 'fh-gs-hero');
+    var duck = el('img', 'fh-gs-duck');
+    duck.src = 'images/ducky-small-canvas-clear-firehose.png';
+    duck.alt = '';
+    hero.appendChild(duck);
+    var ht = el('div');
+    ht.appendChild(el('p', 'fh-gs-thesis', 'No single machine knows what happened.'));
+    ht.appendChild(el('p', null,
+      'You are working the central log collector' + (w ? ' for ' + w.org.name + ', '
+        + w.devices.length.toLocaleString() + ' device' + (w.devices.length === 1 ? '' : 's') : '')
+      + '. Every device ships its syslog here, and this is the only place the whole estate has '
+      + 'one timeline. A device\'s own log tells you what happened to that device; the story of '
+      + 'an outage lives in how several devices\' lines interleave. Building that timeline is the skill.'));
+    hero.appendChild(ht);
+    f.appendChild(hero);
+
+    var ideas = el('div', 'fh-gs-ideas');
+    function idea(title, parts) {
+      var c = el('div', 'fh-gs-idea');
+      c.appendChild(el('div', 'fh-gs-ititle', title));
+      c.appendChild(line('p', null, parts));
+      ideas.appendChild(c);
+    }
+    idea('Severity runs backwards', ['emerg is 0 and debug is 7, so lower is worse. The language reads the way you speak: ',
+      { q: 'severity<=err' }, ' is err and everything worse.']);
+    idea('There are two clocks', ['The time the device claimed, and the time the collector wrote it down. Re-sort on the second: ',
+      { q: 'severity<=err by arrival' }, '. Where the order changes, a clock is wrong.']);
+    idea('Absence is evidence', ['A dead device sends nothing to search for. ', { q: '| silence 30m' },
+      ' finds the quiet ones, and ', { q: '| gap' }, ' finds messages that never arrived.']);
+    f.appendChild(ideas);
+
+    f.appendChild(el('h3', null, 'Where you start: the Dashboard'));
+    f.appendChild(line('p', null, ['Every environment opens on the ', { b: 'Dashboard' },
+      ': messages received, errors and worse, failed logins, quiet devices and sequence gaps across the top, '
+      + 'then volume over time, the busiest hosts and apps, volume by site, and log source health. ',
+      { b: 'Every panel is a search.' }, ' The query it runs is printed at its foot, and pressing a tile, a bar, '
+      + 'a column or that line opens the search in the Collector, so the dashboard shows you the language '
+      + 'as well as the numbers. The chips at the top scope every panel to the last four hours, the last hour '
+      + 'or the last fifteen minutes.']));
+    f.appendChild(line('p', null, ['When you are ready to work, press ', { b: 'Collector' },
+      ' in the toolbar, where the Dashboard button is. The same button brings the Dashboard back.']));
+    f.appendChild(line('p', null, ['Before you start, press ', { b: 'Company Info' }, ' beside it: a map of '
+      + 'this company\'s sites and how their logs reach the collector, a map of one site from the provider down '
+      + 'to the access switches, the address plan, and what each kind of device logs.']));
+
+    f.appendChild(el('h3', null, 'The Collector'));
+    var panes = el('ul', 'fh-gs-list');
+    panes.appendChild(line('li', null, [{ b: 'Devices' }, ', on the left: the inventory. The dot shows how recently '
+      + 'each device was heard, so one going quiet greys out by itself. Click a device to filter the stream to it. '
+      + 'The box above filters the list: words match a name, role, site or address, and ', { code: 'role=web' },
+      ' style terms narrow it.']));
+    panes.appendChild(line('li', null, [{ b: 'Collector' }, ', in the middle: the received stream and the query bar, '
+      + 'where the work happens. ', { b: 'raw' }, ' shows the exact bytes off the wire; ', { b: 'grid' },
+      ' decodes them into columns.']));
+    panes.appendChild(line('li', null, [{ b: 'Detail' }, ', on the right: click any message to decode it, the PRI '
+      + 'arithmetic spelled out, both clocks, and the device that sent it.']));
+    panes.appendChild(line('li', null, ['Drag the gap between two panes to resize them; double-click a gap to put it back. ',
+      { b: 'Builder' }, ', beside each filter box, writes a term from dropdowns when you know what you want but not '
+      + 'how to say it, and shows you the syntax before it adds it.']));
     f.appendChild(panes);
 
-    f.appendChild(el('h3', null, 'Start by typing a word'));
-    f.appendChild(el('p', null,
-      'A query with no operators is a plain search across the host, the app, the severity, the '
-      + 'facility and the message. That is the floor, and it is what to reach for first. '
-      + 'Everything else in the language is a way of narrowing what you get back.'));
+    f.appendChild(el('h3', null, 'Your first five minutes'));
+    var steps = el('ol', 'fh-gs-steps');
+    steps.appendChild(line('li', null, ['Read the Dashboard. Find the host with the most errors and press its bar.']));
+    steps.appendChild(line('li', null, ['Search for a word: ', { q: 'timeout' },
+      '. A query with no operators greps the host, app, severity, facility and message.']));
+    steps.appendChild(line('li', null, ['Click a message and read Detail: the PRI, both clocks, and who sent it.']));
+    steps.appendChild(line('li', null, ['Ask an aggregation question: ', { q: 'severity<=err | count by host | sort desc' },
+      '. One host far above the rest is a lead you would never reach by scrolling.']));
+    steps.appendChild(line('li', null, ['Narrow it in time: ', { q: 'severity<=err last 30m' },
+      ', then ask who else spoke in the same minutes. One device\'s log is never the whole story.']));
+    steps.appendChild(line('li', null, ['Ask what is missing: ', { q: '| silence 30m' },
+      '. Check the status column before you blame a quiet device: some are decommissioned on purpose.']));
+    f.appendChild(steps);
 
-    f.appendChild(el('h3', null, 'Severity runs backwards'));
-    f.appendChild(el('p', null,
-      'In syslog, emerg is 0 and debug is 7, so a LOWER number is MORE severe. That trips up '
-      + 'everyone once. The query language hides it: write severity<=err and you get err and '
-      + 'everything worse, which reads the way you would say it out loud.'));
-
-    f.appendChild(el('h3', null, 'There are two clocks, and they disagree'));
-    f.appendChild(el('p', null,
-      'Every message carries the time the device claimed, and the collector separately records '
-      + 'when it actually wrote the message down. Add by arrival to any query to re-sort on the '
-      + 'second one. When the order changes, a clock somewhere is wrong, and finding out whose '
-      + 'is the exercise.'));
-
-    f.appendChild(el('h3', null, 'Two questions a search box cannot answer'));
-    var verbs = el('ul');
-    verbs.appendChild(el('li', null,
-      'gap finds sequence numbers the collector never received. UDP does not retransmit, so a '
-      + 'hole in the numbering is how loss is proved rather than merely suspected.'));
-    verbs.appendChild(el('li', null,
-      'silence finds devices that have sent nothing at all. A dead device cannot be found by '
-      + 'searching for anything, because there is nothing of its to search. It is found by '
-      + 'noticing what is missing.'));
-    f.appendChild(verbs);
-
-    f.appendChild(el('h3', null, 'Try one now'));
-    var box = el('div', 'fh-examples');
-    ['timeout', 'severity<=err last 30m', 'severity<=err | count by host | sort desc',
-      '| silence 30m', '| gap'].forEach(function (ex) {
-      var b = el('button', 'fh-example', ex);
-      b.type = 'button';
-      b.setAttribute('data-example', ex);
-      box.appendChild(b);
+    f.appendChild(el('h3', null, 'More when you want it'));
+    var tiers = el('details', 'fh-gs-more');
+    tiers.appendChild(el('summary', null, 'The five tiers'));
+    var tl = el('dl', 'fh-kv');
+    NS.model.TIERS.forEach(function (t) {
+      tl.appendChild(el('dt', null, t.name));
+      tl.appendChild(el('dd', null, t.note));
     });
-    f.appendChild(box);
+    tiers.appendChild(tl);
+    tiers.appendChild(el('p', 'fh-note', 'Choose one from the menu under Tier. Each is a new environment.'));
+    f.appendChild(tiers);
 
-    f.appendChild(el('p', 'fh-note',
-      'The full grammar is on the menu under Query Reference, and the guides are under '
-      + 'Documentation. This card is on the menu under Getting Started whenever you want it '
-      + 'back.'));
+    var grammar = el('details', 'fh-gs-more');
+    grammar.appendChild(el('summary', null, 'The query language on one card'));
+    grammar.appendChild(el('div', 'fh-pre', NS.query.HELP.lines.join('\n')));
+    f.appendChild(grammar);
+
+    var guides = el('details', 'fh-gs-more');
+    guides.appendChild(el('summary', null, 'The full guides'));
+    var gp = el('p');
+    GUIDES.forEach(function (g, i) {
+      if (i) gp.appendChild(document.createTextNode('  |  '));
+      var a = el('a', null, g.label);
+      a.href = g.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      gp.appendChild(a);
+    });
+    guides.appendChild(gp);
+    guides.appendChild(el('p', 'fh-note', 'They open in a new tab, so this environment stays open. '
+      + 'Share This Environment, on the menu, gives a code that rebuilds exactly what you are looking at.'));
+    f.appendChild(guides);
+
     return f;
   }
 
@@ -659,7 +775,7 @@
     f.appendChild(el('h3', null, 'What the code says'));
     var kv = el('dl', 'fh-kv');
     function pair(k, v) { kv.appendChild(el('dt', null, k)); kv.appendChild(el('dd', null, v)); }
-    pair('scale', NS.model.TIERS[g.scaleIdx].name);
+    pair('tier', NS.model.TIERS[g.scaleIdx].name);
     pair('family', NS.model.FAMILIES[g.familyIdx].label);
     pair('faults', NS.model.FAULT_COUNTS[g.faultCountIdx].label);
     pair('transport', NS.model.TRANSPORT_LEVELS[g.transportIdx].label);
@@ -669,7 +785,7 @@
     f.appendChild(el('p', 'fh-note',
       'The first three are mixed into the seed before generation, so changing any of them is a '
       + 'different environment. The last two are not, so toggling either changes the code without '
-      + 'changing a single message. Scale is on the menu under Scale; fault family and fault '
+      + 'changing a single message. Tier is on the menu under Tier; fault family and fault '
       + 'count arrive with the fault library in milestone 3.'));
 
     // navigator.clipboard needs a secure context and file:// is not reliably
@@ -682,7 +798,7 @@
   function maybeShowWelcome() {
     if (get(WELCOME_KEY) === '1') return;
     set(WELCOME_KEY, '1');
-    modal('Getting started', startedCard());
+    modal('Welcome to Firehose', startedCard(true));
   }
 
   // ---- init ---------------------------------------------------------------
@@ -690,7 +806,7 @@
     resetFFDefaults();
 
     var t = get(TH_KEY);
-    theme = THEMES.indexOf(t) >= 0 ? t : 'auto';
+    theme = THEMES.indexOf(t) >= 0 ? t : 'light';
     buildMenu();
     applyTheme();
     applyHiVis(get(HV_KEY) === '1');
@@ -708,10 +824,13 @@
       menuOpen(!menuIsOpen());
     });
 
-    // One delegated listener on the drawer. A scale button lives inside a
+    // One delegated listener on the drawer. A tier button lives inside a
     // popout which lives inside a popout parent, so the most specific match
     // is tested first or picking a tier would only toggle the submenu.
     $('fh-menu').addEventListener('click', function (ev) {
+      // A guide is a real link: let the browser open it, and only put the
+      // menu away behind it.
+      if (ev.target.closest('[data-link]')) { menuOpen(false); return; }
       var scale = ev.target.closest('[data-scale]');
       if (scale) {
         NS.codes.settings.scaleIdx = parseInt(scale.getAttribute('data-scale'), 10);
@@ -745,6 +864,6 @@
     setTheme: setTheme, cycleTheme: cycleTheme, isDarkActive: isDarkActive,
     toggleHiVis: toggleHiVis, hiVisOn: hiVisOn,
     clearLocal: clearLocal, resetFFDefaults: resetFFDefaults,
-    maybeShowWelcome: maybeShowWelcome, refreshBadges: refreshBadges
+    maybeShowWelcome: maybeShowWelcome, refreshBadges: refreshBadges, showCompany: showCompany
   };
 })(window.Firehose = window.Firehose || {});

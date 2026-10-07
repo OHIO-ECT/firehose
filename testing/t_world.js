@@ -314,5 +314,50 @@ function opts(sc, fam, fc, tr, hints, assign) {
   }
 })();
 
+// --- G6: the collector's address belongs to nothing else ---------------------
+// The collector sits on the management network at 10.<org>.250.10. No device
+// may hold it, no site's /19 or device's /24 may contain it, and the only
+// lines that name it are a device announcing that it logs there. Until
+// 2026-10-07 it was 10.<org>.0.10, which is also the primary site's first
+// device, so the Detail pane and the briefing showed two machines at one address.
+(function () {
+  var SITE_SPAN = 32 * 256;
+  var ipKeys = Object.keys(M.TEMPLATES).filter(function (k) {
+    return M.TEMPLATES[k].a0 === M.ARG.ip || M.TEMPLATES[k].a1 === M.ARG.ip;
+  });
+  for (var sc = 0; sc < M.TIERS.length; sc++) {
+    for (var s = 0; s < 3; s++) {
+      var w = NS.world.build(C.mintCode(opts(sc, s, 2, 1), 4400 + s * 131));
+      var cip = w.collectorIp >>> 0, tag = w.tier.name + ' seed ' + s + ': ';
+      eq(tag + 'the collector is at .250.10 in the org /16',
+        M.ip4(cip), '10.' + ((w.devices[0].ip >>> 16) & 255) + '.250.10');
+      ok(tag + 'no device holds the collector address',
+        w.devices.every(function (d) { return (d.ip >>> 0) !== cip; }));
+      ok(tag + 'no device /24 contains the collector',
+        w.devices.every(function (d) { return ((d.ip & 0xFFFFFF00) >>> 0) !== ((cip & 0xFFFFFF00) >>> 0); }));
+      ok(tag + 'no site /19 contains the collector',
+        w.sites.every(function (st) { var b = st.netBase >>> 0; return cip < b || cip >= b + SITE_SPAN; }));
+      var direct = w.devices.filter(function (d) { return d.forwardVia === 'collector'; });
+      ok(tag + 'every direct sender forwards to the collector address',
+        direct.length > 0 && direct.every(function (d) { return (d.forwardTo >>> 0) === cip; }));
+      var stray = 0, named = 0, specOf = {};
+      for (var i = 0; i < w.n; i++) {
+        var id = w.msg[i], spec = specOf[id];
+        if (spec === undefined) {
+          var tpl = w.dict.msg.get(id);
+          spec = specOf[id] = ipKeys.map(function (k) { return M.TEMPLATES[k]; })
+            .filter(function (t) { return t.text === tpl; })[0] || null;
+        }
+        if (!spec) continue;
+        var hit = (spec.a0 === M.ARG.ip && (w.arg0[i] >>> 0) === cip) || (spec.a1 === M.ARG.ip && (w.arg1[i] >>> 0) === cip);
+        if (!hit) continue;
+        if (spec.key === 'loggingHost') named++; else stray++;
+      }
+      eq(tag + 'only Logging to host lines name the collector', stray, 0);
+      if (s === 0) out.notes.push(tag + named + ' Logging to host lines name ' + M.ip4(cip));
+    }
+  }
+})();
+
 out.notes.push(out.fails.length ? (out.fails.length + ' FAILED') : 'ALL PASS');
 return out;

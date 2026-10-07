@@ -164,8 +164,11 @@
 
     // The collector itself. Every device forwards here unless a fault says
     // otherwise, and it is deliberately not a device in the inventory: the
-    // collector is where the student is standing.
-    w.collectorIp = model.parseIp4('10.' + org.octet + '.0.10');
+    // collector is where the student is standing. It sits on the management
+    // network at the top of the /16: sites fill 10.<org>.0.0 to .191.255 and
+    // every generated neighbour or client address stays inside its device's
+    // own /24, so nothing in a world can ever share this address.
+    w.collectorIp = model.parseIp4('10.' + org.octet + '.250.10');
 
     var plan = planRoles(tier, nDevices, nSites, rng);
 
