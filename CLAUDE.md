@@ -505,8 +505,10 @@ firehose so that a refresh of the browser doesn't restart the exercise."
 - **A new per-environment field** goes into `resume.pack`, `resume.vet` and
   `ui.restore` together, or it silently resets on Resume, and a format change
   bumps `resume.VER`. Assignment mode (A2) decides in `app.resumeAllowed`
-  which runs may resume and whether an assignment's clock counts the time
-  away, as Hostbound's P5 does.
+  which runs may resume, and **an assignment's clock keeps running while
+  the page is closed or hidden** (user, 2026-10-07: "assignments should keep
+  running like hostbound"), as Hostbound's P5 and Nightshift's P8 do. Firehose
+  has no clock yet, so this lands with U5 and A2.
 - **Tested** by `testing/t_resume.js` (the gate, elision, the cap, the pause)
   and `testing/resume.py` (real reloads over `file://` and HTTP, Resume,
   Start fresh, a draft, two environments, a tampered fingerprint, Clear Local

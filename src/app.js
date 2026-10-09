@@ -48,8 +48,9 @@
    * is up, so leaving the page then keeps the snapshot as it was.
    *
    * resumeAllowed() is where assignment mode (A2) will say which runs may
-   * not resume, and whether an assignment's clock counts the time away, as
-   * Hostbound's P5 does. Today every environment may.
+   * not resume. An assignment's clock, once there is one (U5), keeps running
+   * while the page is closed or hidden, as Hostbound's P5 and Nightshift's
+   * P8 do (user, 2026-10-07). Today every environment may resume.
    */
   var offer = null;       // { code, snap } while the card is up
   var saveTimer = 0;
