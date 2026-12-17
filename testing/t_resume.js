@@ -144,6 +144,33 @@ eq('refuses null', RS.vet(null, ctx()), null);
   ok('another tier at the same seed fingerprints differently', M.fingerprint(other) !== fp);
 })();
 
+// --- case progress (P1) and the queries the badges read (P4) ---------------
+(function () {
+  var r = fresh();
+  r.cases = [{ st: 'solved', q: 2, miss: 1, qs: ['severity<=err', 'host=web01'] },
+    { st: 'open', q: 1, miss: 0, qs: ['app=sshd'] }, { st: 'open', q: 0, miss: 0, qs: [] },
+    { st: 'open', q: 0, miss: 0, qs: [] }, { st: 'open', q: 0, miss: 0, qs: [] }];
+  r.casesOpen = false;
+  var pk = RS.pack(w.code, fp, r);
+  ok('case progress is progress', !!pk && pk.cases.length === 5);
+  ok('the queries ride along, elided where empty', same(pk.cases[0].qs, ['severity<=err', 'host=web01']) && !('qs' in pk.cases[2]));
+  ok('a closed panel is remembered', pk.casesClosed === true);
+  var back = RS.vet(JSON.parse(JSON.stringify(pk)), ctx({ nCases: 5 }));
+  ok('case progress survives the gate', !!back && same(back.cases, pk.cases), JSON.stringify(back && back.cases));
+  function refusedCases(name, mutate, n) {
+    var raw = JSON.parse(JSON.stringify(pk));
+    mutate(raw);
+    eq('refuses ' + name, RS.vet(raw, ctx({ nCases: n === undefined ? 5 : n })), null);
+  }
+  refusedCases('cases where the code has none', function () {}, 0);
+  refusedCases('the wrong number of cases', function (x) { x.cases.pop(); });
+  refusedCases('an unknown case state', function (x) { x.cases[0].st = 'won'; });
+  refusedCases('an open case before a finished one', function (x) { x.cases[1].st = 'solved'; x.cases[0].st = 'open'; x.cases[2].st = 'solved'; });
+  refusedCases('more misses than a case allows', function (x) { x.cases[0].miss = 4; });
+  refusedCases('a recorded query that is not text', function (x) { x.cases[0].qs = ['ok', 7]; });
+  refusedCases('too many recorded queries', function (x) { x.cases[0].qs = new Array(102).join('q,').split(',').slice(0, 101); });
+})();
+
 // --- storage: one key per code, the cap, and only our keys ------------------
 store.clear();
 store.set('nightshift.theme', 'dark');

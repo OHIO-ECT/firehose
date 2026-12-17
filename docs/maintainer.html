@@ -286,8 +286,10 @@ re-runs each conjunct alone to name either the term that matched nothing or the
 <em>pair</em> that can never both be true.</p>
 
 <h2 id="share-codes">Share codes</h2>
-<p>Two mode characters pack six settings into an index of 0 to 539, leaving 756
-reserved values in the same two base36 characters.</p>
+<p>Two mode characters pack seven settings into an index of 0 to 1079, leaving
+216 reserved values in the same two base36 characters. The seventh, the Cases
+mode, adds 540 on top of the other six rather than taking a new low bit, so
+every code minted before it still means exactly what it meant.</p>
 <ul>
   <li><code>seedFromCode</code> strips the mode characters and seeds only from
     the seven seed characters.</li>
@@ -347,12 +349,33 @@ python jsrun.py t_query.js
 python jsrun.py t_world.js
 python jsrun.py t_builder.js
 python jsrun.py t_dash.js
-python jsrun.py t_company.js</pre>
+python jsrun.py t_company.js
+python jsrun.py t_cases.js
+python jsrun.py t_board.js
+python jsrun.py t_resume.js
+python resume.py
+python cases.py
+python daily.py
+python board.py
+python dashboard.py
+python toolbar.py</pre>
 <p><code>t_dash.js</code> is the one to keep an eye on when the generator
 changes. The dashboard counts in a single pass for speed, and every panel
 prints the search that produces it; the harness runs each of those searches
-through the engine at every time range and fails on any number that differs,
-so the dashboard can never quietly drift from the query language it teaches.</p>
+through the engine at every time range, and again under a set of dashboard
+searches, and fails on any number that differs, so the dashboard can never
+quietly drift from the query language it teaches. It also checks that the
+pills are the search's own terms and that a colour stays with its app, role or
+host when the search narrows.</p>
+<p><code>resume.py</code> and <code>dashboard.py</code> drive the real page in
+Chromium. The first reloads it over <code>file://</code> and HTTP and checks
+that the work comes back; the second presses every dashboard control a student
+can (a legend, a donut, a column, a pill's remove button, the time picker,
+Update, Add filter, a refused pipe, the alerts table, Events) and checks the
+search and the printed queries as text. <code>toolbar.py</code> sweeps the
+window from 320px to 1400px, on the dashboard and the Collector, with Cases
+on and off, in light and dark, with High Visibility off and on, and fails if
+the page is ever wider than the window or the hamburger leaves its gutter.</p>
 <p><code>jsrun.py</code> loads the <strong>shipped</strong> <code>src/*.js</code>
 into a blank headless page and evaluates a harness against them, so every test
 drives production code rather than a copy of it. A harness returns

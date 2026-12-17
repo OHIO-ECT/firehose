@@ -8,12 +8,16 @@
  *   mintCode(opts, seedN) ... a code string
  *   resolveLoadCode(raw) .... THE ONLY ENTRY POINT
  *
- * The two mode chars pack six settings into one base36 pair:
+ * The two mode chars pack seven settings into one base36 pair:
  *
  *   idx = ((((scale*3 + family)*3 + faultCount)*3 + transport)*2 + hints)*2 + assign
+ *   idx += 540 when Cases is on (P1)
  *
- * which runs 0 to 539 and fits in two base36 characters with 756 values left
- * over for later flags without a format change.
+ * which runs 0 to 1079 and fits in two base36 characters (1296 values).
+ * Cases was added in the spare range ON TOP of the old index rather than as
+ * one more bit at the bottom, so every code minted before it still means
+ * exactly what it meant, and a Cases code is simply the same settings 540
+ * higher.
  *
  * TWO RULES CARRIED FROM HOSTBOUND AND NIGHTSHIFT, AND NEITHER IS OPTIONAL:
  *
@@ -39,7 +43,8 @@
   var OPT_RE = /^FHO-/i;      // deliberately NOT matched by CODE_RE, so an
                               // assignment code can never reach the generator
   var ALPHA = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  var MAX_IDX = 539;
+  var CASES_AT = 540;          // the first index with Cases on (P1)
+  var MAX_IDX = 1079;
 
   // Live settings. Module scope, never persisted: the code carries them, so
   // reopening a code reapplies them (and resume.js keeps only the work on
@@ -50,7 +55,8 @@
     faultCountIdx: 0,   // one fault
     transportIdx: 1,    // realistic
     hints: false,
-    assign: false
+    assign: false,
+    cases: false        // P1: the Cases mode, which never touches the world
   };
 
   function clampIdx(v, n) { v = v | 0; return v < 0 ? 0 : (v >= n ? n - 1 : v); }
@@ -63,7 +69,7 @@
     idx = idx * 3 + clampIdx(o.transportIdx, 3);
     idx = idx * 2 + (o.hints ? 1 : 0);
     idx = idx * 2 + (o.assign ? 1 : 0);
-    return idx;
+    return idx + (o.cases ? CASES_AT : 0);
   }
 
   function modeChars(o) {
@@ -76,6 +82,8 @@
     if (!isFinite(a) || !isFinite(b)) return null;
     var idx = a * 36 + b;
     if (idx < 0 || idx > MAX_IDX) return null;      // reserved, reject loudly
+    var cases = idx >= CASES_AT;
+    if (cases) idx -= CASES_AT;
 
     var assign = idx % 2; idx = (idx - assign) / 2;
     var hints = idx % 2; idx = (idx - hints) / 2;
@@ -87,7 +95,7 @@
     if (scaleIdx >= model.TIERS.length) return null;   // a tier we do not ship
     return {
       scaleIdx: scaleIdx, familyIdx: familyIdx, faultCountIdx: faultCountIdx,
-      transportIdx: transportIdx, hints: hints === 1, assign: assign === 1
+      transportIdx: transportIdx, hints: hints === 1, assign: assign === 1, cases: cases
     };
   }
 
@@ -118,7 +126,7 @@
       code: raw,
       scaleIdx: mode.scaleIdx, familyIdx: mode.familyIdx,
       faultCountIdx: mode.faultCountIdx, transportIdx: mode.transportIdx,
-      hints: mode.hints, assign: mode.assign,
+      hints: mode.hints, assign: mode.assign, cases: mode.cases,
       seedBody: seed,
       // Rule 2: the three shape values are folded in BEFORE generation.
       worldSeed: rng.mix(seed, mode.scaleIdx, mode.familyIdx, mode.faultCountIdx)
@@ -138,14 +146,26 @@
    * consecutive days look unrelated. The same date and the same settings give
    * the same environment, which is what makes it a shared talking point in a
    * classroom.
+   *
+   * NOT Hostbound's dailySeed mix, which this used until P5. Its multipliers
+   * are drawn from the value being mixed, so it is not one to one: over 2026
+   * to 2028 it gave seventy pairs of days the same seed (3 February and 9 June
+   * 2026, for one), and a class would have met the same environment twice. The
+   * three rounds here are rng.mix's avalanche, and each is a bijection on 32
+   * bits (an xorshift, then a multiply by an odd constant), so two dates can
+   * never share an environment. testing/t_world.js checks three years.
+   *
+   * P5: the menu's Today's Environment row and the Share card call it with no
+   * date and get today; `d` is there so the harness can name a date.
    */
-  function dailyCode() {
-    var d = new Date();
+  function dailySeed(d) {
     var k = (d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()) >>> 0;
-    k = Math.imul(k ^ (k >>> 15), 1 | k);
-    k = ((k + Math.imul(k ^ (k >>> 7), 61 | k)) ^ k) >>> 0;
-    return mintCode(g, (k ^ (k >>> 14)) >>> 0);
+    k = Math.imul(k ^ (k >>> 16), 0x7FEB352D) >>> 0;
+    k = Math.imul(k ^ (k >>> 15), 0x846CA68B) >>> 0;
+    return (k ^ (k >>> 16)) >>> 0;
   }
+
+  function dailyCode(d) { return mintCode(g, dailySeed(d || new Date())); }
 
   /*
    * FHO- pins the settings and NOT the seed, so every student who opens the
@@ -164,7 +184,7 @@
     if (!o) return;
     g.scaleIdx = o.scaleIdx; g.familyIdx = o.familyIdx;
     g.faultCountIdx = o.faultCountIdx; g.transportIdx = o.transportIdx;
-    g.hints = !!o.hints; g.assign = !!o.assign;
+    g.hints = !!o.hints; g.assign = !!o.assign; g.cases = !!o.cases;
   }
 
   function applyModeFromCode(code) {
@@ -205,7 +225,7 @@
   }
 
   NS.codes = {
-    CODE_RE: CODE_RE, OPT_RE: OPT_RE, MAX_IDX: MAX_IDX,
+    CODE_RE: CODE_RE, OPT_RE: OPT_RE, MAX_IDX: MAX_IDX, CASES_AT: CASES_AT,
     settings: g,
     modeIdx: modeIdx, modeChars: modeChars, parseModeChars: parseModeChars,
     seedFromCode: seedFromCode, seedChars: seedChars,

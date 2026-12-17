@@ -45,6 +45,11 @@
       <button type="button" class="fh-btn" id="fh-dash-btn" data-action="toggle-dash"
               aria-pressed="true" aria-controls="fh-dash"
               title="Go to the Collector: devices, the received stream, and the decoded message">Collector</button>
+      <!-- Cases (P1): shown only when the code carries the Cases mode. Opens
+           the side panel of five questions; ui.js keeps aria-pressed. -->
+      <button type="button" class="fh-btn" id="fh-cases-btn" data-action="toggle-cases"
+              aria-pressed="false" aria-controls="fh-cases" hidden
+              title="Five questions about this environment, each one proved by a query">Cases</button>
       <!-- Company Info, Nightshift's button: the organisation, maps of its
            sites and log paths, the address plan, and what each device logs.
            Drawn by src/company.js from this environment's inventory. -->
@@ -55,7 +60,10 @@
         <input id="fh-code" class="fh-code-input" spellcheck="false" autocomplete="off"
                aria-label="Environment code. Type a code and press Enter to load it.">
       </span>
-      <button type="button" class="fh-btn" data-action="new-environment"
+      <!-- On a phone, New and Company Info leave the bar for the drawer,
+           which already holds both (New Environment, and Docs, Company and
+           Network), so the bar never runs off the screen (U17). -->
+      <button type="button" class="fh-btn" id="fh-new-btn" data-action="new-environment"
               title="Generate a fresh environment at the current settings">New</button>
       <!-- The hamburger is deliberately the odd one out on this bar, bordered
            in Putnam rather than green and at normal weight, exactly as ENE's
@@ -161,7 +169,11 @@
   <section class="fh-dash" id="fh-dash" aria-label="Dashboard" hidden></section>
   <div class="fh-tip" id="fh-tip" role="tooltip" hidden></div>
 
-  <!-- The narrow-viewport affordance. Hidden by CSS above 760px, where all
+  <!-- CASES (P1). A body-level fixed panel under the toolbar, drawn by
+       src/cases.js and wired by ui.js. -->
+  <aside class="fh-cases" id="fh-cases" aria-label="Cases" hidden></aside>
+
+  <!-- The narrow-viewport affordance. Hidden by CSS above 800px, where all
        three panes fit side by side; below it the layout collapses to one pane
        at a time and this chooses which, rather than the stylesheet restating
        the layout. -->
@@ -210,6 +222,8 @@
   <script src="src/builder.js"></script>
   <script src="src/dash.js"></script>
   <script src="src/company.js"></script>
+  <script src="src/cases.js"></script>
+  <script src="src/board.js"></script>
   <script src="src/resume.js"></script>
   <script src="src/ui.js"></script>
   <script src="src/iz-about.js"></script>

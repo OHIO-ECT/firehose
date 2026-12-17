@@ -23,6 +23,7 @@
       <li class="toc-sub"><a href="#collector-pane">Collector</a></li>
       <li class="toc-sub"><a href="#detail-pane">Detail</a></li>
       <li class="toc-sub"><a href="#refresh">If you refresh</a></li>
+      <li class="toc-sub"><a href="#today">Today's environment</a></li>
       <li><a href="#reading-a-message">Reading a message</a></li>
       <li class="toc-sub"><a href="#pri">PRI, facility and severity</a></li>
       <li class="toc-sub"><a href="#severity-backwards">Severity runs backwards</a></li>
@@ -46,6 +47,7 @@
       <li class="toc-sub"><a href="#trap-severity">Severity misuse</a></li>
       <li class="toc-sub"><a href="#trap-silence">Silence</a></li>
       <li><a href="#how-to-work-a-problem">How to work a problem</a></li>
+      <li><a href="#cases">Cases</a></li>
       <li><a href="#not-yet-built">Not yet built</a></li>
     </ul>
   </details>
@@ -72,21 +74,33 @@ menu holds everything there is to read under <strong>Docs</strong>: Getting
 Started, the query reference, and these guides.</p>
 
 <h3 id="dashboard">Dashboard</h3>
-<p>The environment at a glance, built the way a SIEM dashboard is: key
-indicators across the top (messages received, errors and worse, failed logins,
-quiet devices, sequence gaps), then message volume over time, warnings and
-worse over time, severity, the hosts with the most errors, the top apps, volume
-by role and by site, authentication failures by host, log source health, and
-the latest errors.</p>
-<p><strong>Every panel is a search.</strong> The query that produces it is
-printed at the foot of its card, and pressing a tile, a bar, a chart column or
-that line opens the search in the Collector, exactly as if you had typed it.
-So the dashboard is also a page of worked examples: press the busiest host and
-read the query it ran. The chips at the top scope every panel to the last four
-hours, the last hour or the last fifteen minutes, which adds
-<code>last 4h</code>, <code>last 1h</code> or <code>last 15m</code> to each
-search. The rows of the log source health card filter the device list instead,
-in the device box's own grammar.</p>
+<p>The environment at a glance, laid out the way a SIEM dashboard such as
+Wazuh's is: a search row at the top, counters under it (messages, errors and
+worse, authentication failures and successes, quiet devices, missing
+messages), then messages by severity over time beside the top apps and
+volume by role, errors and worse by host over time beside the severity bars,
+authentication failures by host, log source health, volume by site, and the
+latest errors and worse as an alerts table.</p>
+<p><strong>The search box scopes every panel.</strong> Type a filter in the
+query language, such as <code>severity&lt;=warning</code> or
+<code>role=web</code>, and press Enter or Update. Each term of
+the search shows as a pill under the box, and the &times; on a pill removes
+those words from the search. Pressing a legend entry, a donut segment, a
+severity bar, a site or a host name in the alerts table adds its term the same
+way, and pressing a chart column zooms to its minutes by adding a
+<code>between</code> window. <strong>+ Add filter</strong> opens the filter
+builder on the search. The time picker beside the box limits everything to the
+last four hours, the last hour or the last fifteen minutes. The dashboard
+search only filters: a <code>|</code> stage is refused with the reason,
+because each panel brings its own stage, and those run in the Collector.</p>
+<p><strong>Every panel is a search.</strong> The query that produces it, your
+search included, is printed at the foot of its card, and pressing that line,
+the panel's corner, a counter or <strong>Events</strong> opens it in the
+Collector, exactly as if you had typed it. So the dashboard is also a page of
+worked examples: narrow it to the busiest host and read the queries it runs.
+The table button at a panel's foot shows the chart as a table. The rows of the
+log source health card filter the device list instead, in the device box's own
+grammar.</p>
 <p>A loud host on the dashboard is a lead, not a verdict. The dashboard shows
 you where to start; the timeline across several devices is still the work.</p>
 
@@ -154,6 +168,16 @@ way, because its code rebuilds it.</p>
 worked in. It does not follow you to another computer: for that, keep the
 code. <strong>&#9776; &rarr; Settings &rarr; Clear Local Data</strong> forgets
 it.</p>
+
+<h3 id="today">Today's environment</h3>
+<p><strong>&#9776; &rarr; Today's Environment</strong> opens the same
+environment for everyone who chooses it today with the same settings, so a
+class can talk about one environment without anybody reading out a code. It
+changes at midnight. The settings are part of it: on another tier, or with
+Cases off where your neighbour has it on, you get a different one.
+<strong>Share This Environment</strong> tells you whether the environment on
+screen is today's, and if it is not, gives today's code at your settings. A
+refresh keeps your work in it, as in any other environment.</p>
 
 <h2 id="reading-a-message">Reading a message</h2>
 
@@ -439,6 +463,54 @@ quiet because somebody decommissioned it last week.</p>
     key query with <code>by arrival</code>. If the story changes, believe the
     arrival times.</li>
 </ol>
+
+<h2 id="cases">Cases</h2>
+<p>Cases is a mode that gives you five questions about the environment on
+screen, one for each skill: find a line, count messages, rank devices or apps,
+put a time on something, and spot what has gone quiet. Turn it on with
+<strong>&#9776; &rarr; Cases</strong>, or open a code your instructor posted
+with Cases already on. The <strong>Cases</strong> button in the toolbar opens
+and closes the panel.</p>
+<p>Work in the query box as usual, then type your answer into the case and
+press <strong>Check</strong>. The case never runs a query for you. Cases open
+one at a time, so every query you run counts toward the case in front of you.
+Each has a <strong>par</strong>, the fewest queries that answer it: solve it
+in that many and it is marked <em>On par</em>; take more and it says how many
+over. You get three tries. A third miss, or <strong>Show me</strong>, reveals
+the answer and gives up the par mark. Every finished case shows the query
+that finds it, and pressing it runs that query in the Collector.</p>
+<p>When all five are done, a card lists how many you solved, how many on par,
+your misses and how many were revealed. They are separate marks, not a
+score. Your progress is kept with the rest of your work if you refresh.</p>
+<p><strong>Solve all five and you climb.</strong> The card then gives you the
+code for an environment one tier up, with Cases on; press
+<strong>Open it</strong>, or keep the code and open it later. Only solved
+cases count: a case you revealed shows its answer, so it earns nothing. If
+one was revealed, press <strong>New</strong> for a fresh environment at the
+same tier and try again. At Firehose tier there is nothing above, so the
+ladder hands you another environment at the top.</p>
+<p>The card also awards <strong>badges</strong> for habits worth having, read
+from the queries you ran: <em>Pivot</em> for taking a host, address or app from
+one result and filtering on it next; <em>Absence Is Evidence</em> for solving
+a case with <code>gap</code> or <code>silence</code>; <em>Prefix
+Thinking</em> for filtering on an address prefix such as
+<code>src=10.146.0.0/19</code>; and <em>Clean Run</em> for all five on par
+with no misses and nothing revealed. Badges appear only when all five cases
+are done, with the reason for each one you earned and how to earn the
+rest.</p>
+<p><strong>Hand-in report</strong>, the last button on the card, puts all of
+it into plain text: the code, your marks, every case with its question, the
+answer, your mark, each query you ran for it and the query that finds it, and
+your badges. <strong>Copy</strong> copies it to paste into your hand-in;
+<strong>Download .txt</strong> saves it as a file. If your instructor asks for
+your work on the cases, this is the thing to hand in. It lists the queries you
+ran, which is the skill being learned, so it is worth handing in even with a
+case revealed.</p>
+<p>Near the top of the report is a <strong>Completion</strong> line, a code
+beginning <code>FHC-</code>. If your instructor asks for your completion code,
+that is it: one line holding your environment, your marks and your badges,
+which a faculty board reads. It does not hold your queries, so hand in the
+whole report when the work is asked for.</p>
 
 <h2 id="not-yet-built">Not yet built</h2>
 <p>Firehose is being built in milestones and this guide describes the first.

@@ -916,11 +916,13 @@
 
     // An outside click closes it, sparing the panel, the button that opens it
     // and the box it writes into, so the student can edit the box with the
-    // builder still up.
+    // builder still up. The opener is spared by identity too, because the
+    // dashboard's Add filter (U16) opens it without being a Builder button.
     document.addEventListener('click', function (ev) {
       if (!B) return;
       var t = ev.target;
       if (t.closest('#fh-builder') || t.closest('.fh-build-btn') || t === B.input) return;
+      if (B.opener && B.opener.contains(t)) return;
       close();
     });
     document.addEventListener('keydown', function (ev) {

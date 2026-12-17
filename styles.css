@@ -76,6 +76,24 @@
      colour-blind separation, normal-vision floor, contrast) and passes. */
   --fh-chart-err:  #c62d2d;
   --fh-chart-warn: #b77d00;
+  /* U16: the severity histogram's two context bands, neutrals told apart by
+     lightness so err and warning are what stands out. Validated in their
+     stack order (err, warn, notice, info) for separation; the pale band's
+     contrast warning is answered by its count in the legend and the table. */
+  --fh-chart-notice: #5d645b;
+  --fh-chart-info:   #cdd2c9;
+  /* U16: the categorical slots for donuts and stacked series, in fixed order,
+     brand first: Cutler Green (a step richer, for the chroma floor) and
+     Marigold, then blue, orange and violet. Validated adjacent in this order
+     on the panel (lightness, chroma, colour-blind and normal-vision
+     separation, contrast). Other is a neutral, never a sixth hue. */
+  --fh-cat-1: #00785a;
+  --fh-cat-2: #aa8a00;
+  --fh-cat-3: #2a78d6;
+  --fh-cat-4: #eb6834;
+  --fh-cat-5: #7b5cd6;
+  --fh-cat-other: #b3b8b0;
+  --fh-dash-org-bg: #e7ecc3;
 
   /* Type */
   --fh-mono: ui-monospace, "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
@@ -90,6 +108,11 @@
      as a row of equal controls: Nightshift's --ns-tb-h, written against the
      type size so High Visibility scales all of them alike. */
   --fh-tb-h: calc(var(--fh-fs) * 1.26 + 16px);
+  /* The side padding of the toolbar buttons and the hamburger: Nightshift's
+     14px, and 10px on a phone (U17), where every pixel of the bar is spoken
+     for. */
+  --fh-tb-pad-x: 14px;
+  --fh-cases-w: 360px;   /* the Cases panel (P1) */
   --fh-pane-gap: 6px;
   --fh-devices-w: minmax(220px, 1fr);
   --fh-collector-w: minmax(380px, 2.4fr);
@@ -135,6 +158,15 @@ body.dark {
   --fh-error-bg:  #3a1f1f;
   --fh-chart-err:  #c03a3a;   /* validated against the dark panel too */
   --fh-chart-warn: #b8891c;
+  --fh-chart-notice: #b5bcb6;
+  --fh-chart-info:   #474e4b;
+  --fh-cat-1: #1f9a72;
+  --fh-cat-2: #b08d10;
+  --fh-cat-3: #3987e5;
+  --fh-cat-4: #d95926;
+  --fh-cat-5: #9085e9;
+  --fh-cat-other: #59605c;
+  --fh-dash-org-bg: #2a352a;
   --fh-quiet:     #666d72;
 
   --sycamore:     #2a352a;
@@ -150,6 +182,7 @@ html.fh-hivis {
   --fh-row-h: 30px;
   --fh-devrow-h: 44px;
   --fh-builder-w: 600px;
+  --fh-cases-w: 460px;
 }
 html.fh-hivis body {
   --fh-ink: #000000;
@@ -196,7 +229,7 @@ button, input { font-family: inherit; font-size: inherit; }
    more action competing with New and Run. */
 .btn-tertiary {
   background: transparent; color: var(--fh-tertiary-ink);
-  border: 2px solid var(--fh-tertiary-ink); padding: 4px 14px;
+  border: 2px solid var(--fh-tertiary-ink); padding: 4px var(--fh-tb-pad-x);
   border-radius: 6px; cursor: pointer; font-weight: normal; font-size: 1.25rem;
   line-height: 1.15;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -379,7 +412,7 @@ a.drawer-item { text-decoration: none; }
    the accent, bold, 6px 14px. The hover is the toolbar's own wash rather than
    the accent fill the buttons in the panes use. */
 .fh-toolbar .fh-btn {
-  color: var(--fh-accent); padding: 6px 14px;
+  color: var(--fh-accent); padding: 6px var(--fh-tb-pad-x);
   font-weight: bold; font-size: calc(var(--fh-fs) * 0.95);
 }
 .fh-toolbar .fh-btn:hover { background: var(--fh-tb-hover); color: var(--fh-tb-hover-ink); }
@@ -767,76 +800,144 @@ body.dark .fh-example:hover { color: var(--fh-accent); }
 }
 
 /* ── Dashboard ───────────────────────────────────────────────
-   The environment at a glance (dash.js), shown in the panes' place.
-   Nightshift's dashboard is the model: cards on the panel surface,
-   recessive hairline chrome, and the data as the only loud thing. One
-   accent for every single-series mark, the validated two-band pair for
-   the stacked chart, and status colour nowhere. */
-.fh-dash { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fh-bg); }
-.fh-dash-wrap { max-width: 1440px; margin: 0 auto; padding: 14px 16px 24px; }
-.fh-dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
-  flex-wrap: wrap; margin-bottom: 12px; }
-.fh-dash-org { font-size: calc(var(--fh-fs) * 1.6); font-weight: bold; color: var(--fh-ink); line-height: 1.2; }
-.fh-dash-meta { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.95); max-width: 760px; }
+   The environment at a glance (dash.js), shown in the panes' place, and
+   laid out like Wazuh's dashboards (U16): tabs, a search row over filter
+   pills, a strip of large counters, then titled panels on the panel
+   surface with their legend at the right and the search at the foot. In
+   the Izzy palette: the accent for single-series marks, the validated
+   severity bands and categorical slots for the rest, status colour only on
+   a counter whose label says what is bad. */
+/* A size container, so the panels lay out by the dashboard's own width: the
+   Cases panel (P1) takes 440px off it on a wide screen. */
+.fh-dash { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fh-bg);
+  container: fh-dash / inline-size; }
+.fh-dash-wrap { max-width: 1560px; margin: 0 auto; padding: 4px 16px 24px; }
+.fh-dash-ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; }
 
-/* The one filter row: it scopes every panel below it. */
-.fh-dash-ranges { display: inline-flex; border: 1px solid var(--fh-accent); border-radius: 8px; overflow: hidden;
-  background: var(--fh-panel); flex: 0 0 auto; }
-.fh-dash-range { background: transparent; border: none; border-right: 1px solid var(--fh-line);
-  padding: 5px 11px; font-weight: bold; font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-accent-ink);
-  cursor: pointer; white-space: nowrap; }
-.fh-dash-range:last-child { border-right: none; }
-.fh-dash-range:hover { background: var(--fh-hover); }
-.fh-dash-range.on { background: var(--fh-accent); color: var(--fh-on-accent); }
+/* Tabs on the left, the company on the right, over a hairline. */
+.fh-dash-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--fh-line); }
+.fh-dash-tabs { display: flex; gap: 4px; }
+.fh-dash-tab { border: 0; border-bottom: 3px solid transparent; background: none; padding: 10px 14px 8px;
+  font: inherit; font-size: calc(var(--fh-fs) * 1.05); color: var(--fh-ink-mute); border-radius: 0; }
+.fh-dash-tab.on { color: var(--fh-accent-ink); border-bottom-color: var(--fh-accent); font-weight: 600; }
+.fh-dash-who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0 8px; min-width: 0; }
+.fh-dash-org { background: var(--fh-dash-org-bg); color: var(--fh-ink); font-weight: 600; padding: 3px 12px;
+  border-radius: 4px; font-size: calc(var(--fh-fs) * 1.05); }
+.fh-dash-meta { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.9); }
 
-.fh-dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
-.fh-dash-tile, .fh-dash-card { background: var(--fh-panel); border: 1px solid var(--fh-line);
-  border-radius: 8px; padding: 12px 14px; min-width: 0; }
-.fh-dash-tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left;
-  font: inherit; color: var(--fh-ink); }
-.fh-dash-tlabel { font-size: calc(var(--fh-fs) * 0.9); color: var(--fh-ink-mute); }
+/* The search row: the box, the time picker, Update. */
+.fh-dash-searchrow { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; margin: 12px 0 8px; }
+.fh-dash-sbox, .fh-dash-when { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px;
+  background: var(--fh-panel); border: 1px solid var(--fh-line); border-radius: 6px; color: var(--fh-ink-mute); }
+.fh-dash-sbox { flex: 1 1 380px; min-width: 0; cursor: text; }
+.fh-dash-sbox:focus-within, .fh-dash-when:focus-within { border-color: var(--fh-accent); box-shadow: 0 0 0 1px var(--fh-accent); }
+.fh-dash-sinput { flex: 1 1 auto; min-width: 0; height: 36px; border: 0; outline: none; background: transparent;
+  font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.95); color: var(--fh-ink); }
+.fh-dash-sinput::placeholder { color: var(--fh-ink-mute); opacity: 0.8; }
+.fh-dash-lang { color: var(--fh-accent-ink); font-weight: 600; font-size: calc(var(--fh-fs) * 0.85);
+  border-left: 1px solid var(--fh-line); padding-left: 10px; white-space: nowrap; }
+.fh-dash-when { flex: 0 1 auto; }
+.fh-dash-range { border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--fh-ink);
+  cursor: pointer; padding: 4px 0; max-width: 260px; }
+.fh-dash-range:focus { outline: none; }
+.fh-dash-dates { color: var(--fh-accent-ink); font-size: calc(var(--fh-fs) * 0.9); white-space: nowrap; }
+.fh-dash-update { min-height: 38px; padding: 0 18px; }
+.fh-dash-err { color: var(--fh-bad); font-size: calc(var(--fh-fs) * 0.9); margin: 0 0 8px; }
+
+/* The pills are the search's own terms; Add filter opens the builder. */
+.fh-dash-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 30px; }
+.fh-dash-pill { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 9px; border-radius: 4px;
+  background: var(--fh-panel); border: 1px solid var(--fh-line); font-size: calc(var(--fh-fs) * 0.9); max-width: 100%; }
+.fh-dash-pill code { font-family: var(--fh-mono); color: var(--fh-ink); overflow-wrap: anywhere; }
+.fh-dash-pill-when code { color: var(--fh-accent-ink); }
+.fh-dash-unpill { border: 0; background: none; color: var(--fh-ink-mute); cursor: pointer; font: inherit;
+  font-size: 1.15em; line-height: 1; padding: 2px 6px; border-radius: 3px; }
+.fh-dash-unpill:hover, .fh-dash-unpill:focus-visible { background: var(--fh-hover); color: var(--fh-bad); }
+.fh-dash-addf { border: 0; background: none; color: var(--fh-accent-ink); font: inherit; font-weight: 600;
+  padding: 4px 8px; border-radius: 4px; }
+.fh-dash-phint { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.88); }
+
+/* The counters: one band, each figure centred over its label. */
+.fh-dash-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px;
+  background: var(--fh-panel); border: 1px solid var(--fh-line); border-radius: 8px; padding: 6px; margin-bottom: 12px; }
+.fh-dash-counter { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  border: 0; border-radius: 6px; background: none; padding: 10px 8px; font: inherit; color: var(--fh-ink); }
+.fh-dash-klabel { color: var(--fh-ink); font-size: calc(var(--fh-fs) * 0.95); }
 /* Proportional figures on the big numbers; tabular only where digits line up. */
-.fh-dash-tvalue { font-size: calc(var(--fh-fs) * 2.2); font-weight: 600; color: var(--fh-ink);
-  line-height: 1.15; margin: 4px 0 2px; }
-.fh-dash-hero .fh-dash-tvalue { font-size: max(40px, calc(var(--fh-fs) * 3)); line-height: 1.05; }
+.fh-dash-kvalue { font-size: max(28px, calc(var(--fh-fs) * 2.3)); font-weight: 500; line-height: 1.15; color: var(--fh-ink); }
+.fh-dash-tone-accent { color: var(--fh-accent-ink); }
+.fh-dash-tone-bad { color: var(--fh-bad); }
 .fh-dash-unit { font-size: 0.45em; font-weight: normal; color: var(--fh-ink-mute); }
-.fh-dash-tsub { font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-ink-mute); }
+.fh-dash-ksub { font-size: calc(var(--fh-fs) * 0.82); color: var(--fh-ink-mute); max-width: 26ch; }
 
-.fh-dash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.fh-dash-span2 { grid-column: span 2; }
-.fh-dash-span3 { grid-column: 1 / -1; }
-.fh-dash-card { display: flex; flex-direction: column; }
-.fh-dash-ctitle { font-weight: bold; color: var(--fh-ink); font-size: calc(var(--fh-fs) * 1.05); }
-.fh-dash-csub { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.88); margin: 2px 0 8px; }
+/* Panels on a twelve column grid, Wazuh's thirds and two thirds. */
+.fh-dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.fh-dash-s4 { grid-column: span 4; }
+.fh-dash-s8 { grid-column: span 8; }
+.fh-dash-s12 { grid-column: 1 / -1; }
+.fh-dash-card { display: flex; flex-direction: column; min-width: 0; background: var(--fh-panel);
+  border: 1px solid var(--fh-line); border-radius: 8px; padding: 12px 14px 8px; }
+.fh-dash-chead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.fh-dash-ctitle { margin: 0; font-size: calc(var(--fh-fs) * 1.05); font-weight: 600; color: var(--fh-ink); }
+.fh-dash-copen { border: 0; background: none; padding: 3px; line-height: 0; border-radius: 4px; color: var(--fh-ink-mute); }
+.fh-dash-csub { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.86); margin: 2px 0 10px; }
+.fh-dash-cbody { min-width: 0; }
+.fh-dash-cside { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.fh-dash-chartbox { flex: 1 1 320px; min-width: 0; }
 .fh-dash-empty { color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.92); margin: 6px 0; }
-.fh-dash-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: calc(var(--fh-fs) * 0.88);
-  color: var(--fh-ink-mute); margin-bottom: 4px; }
-.fh-dash-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 
-/* The card's own search, printed under it. Pushed to the card's foot so a
-   row of cards lines their searches up. */
-.fh-dash-foot { margin-top: auto; padding-top: 8px; }
-.fh-dash-q { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
-  border: 1px dashed transparent; border-top: 1px solid var(--fh-line); border-radius: 0 0 4px 4px;
-  background: none; padding: 6px 4px 2px; font: inherit; color: var(--fh-ink-mute); }
-.fh-dash-qlabel { font-size: calc(var(--fh-fs) * 0.78); text-transform: uppercase; letter-spacing: 0.4px; font-weight: bold; }
-.fh-dash-q code { font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.86); color: var(--fh-accent-ink);
-  overflow-wrap: anywhere; }
+/* The legend at the right: a key mirroring the mark, the label, the value. */
+.fh-dash-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px;
+  flex: 1 1 170px; min-width: 150px; max-width: 280px; }
+.fh-dash-li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  width: 100%; padding: 3px 6px; border: 0; border-radius: 4px; background: none; font: inherit;
+  font-size: calc(var(--fh-fs) * 0.9); color: var(--fh-ink); text-align: left; }
+.fh-dash-llabel { overflow-wrap: anywhere; }
+.fh-dash-lval { font-variant-numeric: tabular-nums; color: var(--fh-ink); }
+.fh-dash-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 
 /* Charts: gridlines and axes are solid hairlines, one step off the surface. */
-.fh-dash-chartbox { min-width: 0; }
 .fh-dash-svg { display: block; width: 100%; height: auto; }
 .fh-dash-gline { stroke: var(--fh-line); stroke-width: 1; }
 .fh-dash-base { stroke: var(--fh-ink-mute); stroke-width: 1; stroke-opacity: 0.6; }
-.fh-dash-axis { fill: var(--fh-ink-mute); font-family: var(--fh-body); font-size: 11px; }
-path.fh-dash-c-total, rect.fh-dash-c-total { fill: var(--fh-accent); }
-path.fh-dash-c-err, rect.fh-dash-c-err { fill: var(--fh-chart-err); }
-path.fh-dash-c-warn, rect.fh-dash-c-warn { fill: var(--fh-chart-warn); }
+.fh-dash-axis, .fh-dash-atitle { fill: var(--fh-ink-mute); font-family: var(--fh-body); font-size: 11px; }
+.fh-dash-c-err { fill: var(--fh-chart-err); }
+.fh-dash-c-warn { fill: var(--fh-chart-warn); }
+.fh-dash-c-notice { fill: var(--fh-chart-notice); }
+.fh-dash-c-info { fill: var(--fh-chart-info); }
 i.fh-dash-c-err { background: var(--fh-chart-err); }
 i.fh-dash-c-warn { background: var(--fh-chart-warn); }
+i.fh-dash-c-notice { background: var(--fh-chart-notice); }
+i.fh-dash-c-info { background: var(--fh-chart-info); }
+.fh-dash-k0 { fill: var(--fh-cat-1); }
+.fh-dash-k1 { fill: var(--fh-cat-2); }
+.fh-dash-k2 { fill: var(--fh-cat-3); }
+.fh-dash-k3 { fill: var(--fh-cat-4); }
+.fh-dash-k4 { fill: var(--fh-cat-5); }
+.fh-dash-k-other { fill: var(--fh-cat-other); }
+i.fh-dash-k0 { background: var(--fh-cat-1); }
+i.fh-dash-k1 { background: var(--fh-cat-2); }
+i.fh-dash-k2 { background: var(--fh-cat-3); }
+i.fh-dash-k3 { background: var(--fh-cat-4); }
+i.fh-dash-k4 { background: var(--fh-cat-5); }
+i.fh-dash-k-other { background: var(--fh-cat-other); }
 .fh-dash-hit { fill: transparent; outline: none; cursor: pointer; }
 .fh-dash-hit:hover, .fh-dash-hit:focus { fill: var(--fh-ink); fill-opacity: 0.07; }
-.fh-dash-spark .fh-dash-hit { cursor: default; }
+.fh-dash-hit-quiet { cursor: default; }
+
+/* The donut: segments keep a 2px surface gap, the total sits in the hole. */
+.fh-dash-donut { display: block; flex: none; width: 176px; height: 176px; }
+.fh-dash-seg { stroke: var(--fh-panel); stroke-width: 2; outline: none; }
+.fh-dash-seg[role="button"] { cursor: pointer; }
+.fh-dash-seg[role="button"]:hover, .fh-dash-seg[role="button"]:focus { opacity: 0.82; }
+.fh-dash-ring-empty { fill: none; stroke: var(--fh-line); }
+/* The figures in the hole never take a press meant for the ring. */
+.fh-dash-dtotal, .fh-dash-dunit { pointer-events: none; }
+.fh-dash-dtotal { fill: var(--fh-ink); font-family: var(--fh-body); font-size: 20px; font-weight: 600; }
+.fh-dash-dunit { fill: var(--fh-ink-mute); font-family: var(--fh-body); font-size: 11px; }
+
 .fh-dash-spark { display: block; width: 100%; max-width: 180px; height: auto; }
 .fh-dash-line { fill: none; stroke: var(--fh-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .fh-dash-wash { fill: var(--fh-accent); fill-opacity: 0.1; }
@@ -856,43 +957,62 @@ i.fh-dash-c-warn { background: var(--fh-chart-warn); }
 .fh-dash-act { cursor: pointer; }
 .fh-dash-act:hover, .fh-dash-act:focus-visible { background: var(--fh-hover); }
 .fh-dash-act:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
-.fh-dash-tile.fh-dash-act:hover { border-color: var(--fh-accent); }
 
 /* Sites: one small multiple per site, each on its own scale. */
 .fh-dash-srcs { display: flex; flex-direction: column; }
-.fh-dash-srow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 180px) 90px auto; gap: 12px;
+.fh-dash-srow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 220px) 110px; gap: 12px;
   align-items: center; padding: 4px 0; border-top: 1px solid var(--fh-line); }
 .fh-dash-shead { border-top: 0; color: var(--fh-ink-mute); font-size: calc(var(--fh-fs) * 0.85); }
 .fh-dash-shead span:nth-child(3), .fh-dash-snum { text-align: right; font-variant-numeric: tabular-nums; }
+.fh-dash-sname { border: 0; background: none; padding: 3px 6px; border-radius: 4px; font: inherit; color: var(--fh-ink);
+  text-align: left; justify-self: start; }
 .fh-dash-sname code { color: var(--fh-ink-mute); font-family: var(--fh-mono); font-size: 0.88em; }
-.fh-dash-open { border: 1px solid var(--fh-line); border-radius: 5px; background: none; padding: 2px 9px;
-  font: inherit; font-size: calc(var(--fh-fs) * 0.85); color: var(--fh-accent-ink); }
 
 /* Log source health: the inventory side. */
-.fh-dash-health { display: flex; flex-direction: column; gap: 1px; }
+.fh-dash-health { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; align-items: start; }
+.fh-dash-hgroup { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .fh-dash-hrow { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 6px;
   border: 0; border-radius: 6px; background: none; font: inherit; color: var(--fh-ink); text-align: left; }
 .fh-dash-hval { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .fh-dash-hhead { font-size: calc(var(--fh-fs) * 0.78); text-transform: uppercase; letter-spacing: 0.4px;
   font-weight: bold; color: var(--putnam); padding: 8px 6px 2px; border-top: 1px solid var(--fh-line); margin-top: 4px; }
 
-/* Latest errors: time, severity, host, then the message. */
-.fh-dash-latest { display: flex; flex-direction: column; gap: 1px; }
-.fh-dash-msg { display: grid; grid-template-columns: auto 64px minmax(90px, 160px) minmax(0, 1fr); gap: 10px;
-  align-items: baseline; width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: none;
-  font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.88); color: var(--fh-ink); text-align: left; }
-.fh-dash-mtime { color: var(--fh-ink-mute); font-variant-numeric: tabular-nums; }
-.fh-dash-msev { font-weight: 600; }
+/* The alerts table, Wazuh's last panel: newest first, the host a filter. */
+.fh-dash-alerts-wrap { overflow-x: auto; }
+.fh-dash-alerts { width: 100%; border-collapse: collapse; font-size: calc(var(--fh-fs) * 0.9); }
+.fh-dash-alerts th { text-align: left; font-weight: 600; color: var(--fh-ink); padding: 6px 10px;
+  border-bottom: 1px solid var(--fh-line); white-space: nowrap; }
+.fh-dash-alerts td { padding: 8px 10px; border-bottom: 1px solid var(--fh-line); vertical-align: top; }
+.fh-dash-arow { cursor: pointer; outline: none; }
+.fh-dash-arow:hover, .fh-dash-arow:focus-visible { background: var(--fh-hover); }
+.fh-dash-arow:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--fh-accent); }
+.fh-dash-atime { white-space: nowrap; color: var(--fh-ink-mute); font-variant-numeric: tabular-nums; }
+.fh-dash-amono { font-family: var(--fh-mono); white-space: nowrap; }
+.fh-dash-alink { border: 0; background: none; padding: 0; font: inherit; font-family: var(--fh-mono);
+  color: var(--fh-accent-ink); cursor: pointer; text-align: left; }
+.fh-dash-alink:hover, .fh-dash-alink:focus-visible { text-decoration: underline; }
+.fh-dash-amsg { font-family: var(--fh-mono); overflow-wrap: anywhere; min-width: 260px; }
+.fh-dash-msev { font-weight: 600; font-family: var(--fh-mono); }
 .fh-dash-msev.sev-emerg, .fh-dash-msev.sev-alert { color: var(--fh-sev-emerg); }
 .fh-dash-msev.sev-crit, .fh-dash-msev.sev-err { color: var(--fh-sev-high); }
-.fh-dash-mhost { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fh-dash-mtext { overflow-wrap: anywhere; }
+
+/* The foot: the table toggle, then the panel's search printed in full,
+   lined up across a row of panels. */
+.fh-dash-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding-top: 8px; }
+.fh-dash-tbtn { flex: none; border: 1px solid var(--fh-line); background: var(--fh-panel-2); border-radius: 4px;
+  padding: 3px; line-height: 0; color: var(--fh-ink-mute); }
+.fh-dash-tbtn[aria-expanded="true"] { color: var(--fh-accent-ink); border-color: var(--fh-accent); }
+.fh-dash-q { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; text-align: left;
+  border: 0; border-radius: 4px; background: none; padding: 4px; font: inherit; color: var(--fh-ink-mute); }
+.fh-dash-qlabel { font-size: calc(var(--fh-fs) * 0.78); text-transform: uppercase; letter-spacing: 0.4px; font-weight: bold; }
+.fh-dash-q code { font-family: var(--fh-mono); font-size: calc(var(--fh-fs) * 0.86); color: var(--fh-accent-ink);
+  overflow-wrap: anywhere; }
 
 /* Every chart has a table twin, so no value hides behind a hover. */
-.fh-dash-table summary { cursor: pointer; color: var(--fh-accent-ink); font-size: calc(var(--fh-fs) * 0.88); margin-top: 6px; }
-.fh-dash-table table { border-collapse: collapse; margin-top: 6px; font-size: calc(var(--fh-fs) * 0.88);
-  font-variant-numeric: tabular-nums; }
-.fh-dash-table th, .fh-dash-table td { padding: 2px 14px 2px 0; text-align: left; border-bottom: 1px solid var(--fh-line); }
+.fh-dash-table { margin-top: 8px; overflow-x: auto; }
+.fh-dash-table table { border-collapse: collapse; font-size: calc(var(--fh-fs) * 0.88); font-variant-numeric: tabular-nums; }
+.fh-dash-table th, .fh-dash-table td { padding: 2px 14px 2px 0; text-align: left; border-bottom: 1px solid var(--fh-line);
+  white-space: nowrap; }
 .fh-dash-table th { color: var(--fh-ink-mute); font-weight: 600; }
 
 .fh-tip { position: fixed; z-index: 120; pointer-events: none; max-width: 340px;
@@ -918,6 +1038,117 @@ i.fh-dash-c-warn { background: var(--fh-chart-warn); }
 /* Breakpoints RE-DECLARE TOKENS rather than restating the layout. The narrow
    case collapses to a pane switcher, which is one extra rule rather than a
    second stylesheet. */
+/* ── Cases (P1, P2) ─────────────────────────────────────────── */
+/* A body-level fixed panel under the toolbar; ui.js writes its top from the
+   toolbar's bottom. Open, it takes its width off the panes and the dashboard
+   on a wide window, and lies over them below 1100px. */
+.fh-cases {
+  position: fixed; right: 0; bottom: 0; top: 48px; z-index: 40;
+  width: var(--fh-cases-w); overflow-y: auto;
+  background: var(--fh-panel); border-left: 2px solid var(--fh-accent);
+  box-shadow: -4px 0 14px var(--fh-shadow);
+  padding: 10px 14px 18px;
+}
+body.fh-cases-open .fh-main, body.fh-cases-open .fh-dash { margin-right: var(--fh-cases-w); }
+.fh-cases-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fh-cases-title { margin: 0; font-size: calc(var(--fh-fs) * 1.3); color: var(--fh-accent-ink); }
+.fh-cases-progress { margin: 4px 0 10px; color: var(--fh-ink-mute); }
+.fh-case-list { list-style: none; margin: 0; padding: 0; }
+.fh-case {
+  border: 1px solid var(--fh-line); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px;
+  background: var(--fh-panel-2);
+}
+.fh-case.is-current { border: 2px solid var(--fh-accent); background: var(--fh-panel); }
+.fh-case.is-locked { opacity: 0.7; }
+.fh-case-title { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+.fh-case-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.6em; height: 1.6em; border-radius: 50%;
+  background: var(--fh-accent); color: var(--fh-on-accent); font-size: 0.9em;
+}
+.fh-case-skill { flex: 1 1 auto; }
+.fh-case-par, .fh-case-mark { font-size: 0.85em; font-weight: normal; color: var(--fh-ink-mute); }
+.fh-case-mark { border: 1px solid var(--fh-line); border-radius: 10px; padding: 1px 8px; }
+.fh-case-mark-par { color: var(--fh-ok); border-color: var(--fh-ok); }
+.fh-case-mark-over { color: var(--fh-warn); border-color: var(--fh-warn); }
+.fh-case-mark-rev { color: var(--fh-ink-mute); }
+.fh-case-q { margin: 8px 0 6px; line-height: 1.45; }
+.fh-case-q code, .fh-case-answer, .fh-case-line { font-family: var(--fh-mono); }
+.fh-case-q code { color: var(--fh-accent-ink); }
+.fh-case-line {
+  margin: 0 0 8px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--fh-panel-2); border: 1px solid var(--fh-line); border-radius: 6px; font-size: 0.92em;
+}
+.fh-case-tool { margin: 0 0 8px; color: var(--fh-ink-mute); font-size: 0.92em; }
+.fh-case-form { display: flex; gap: 8px; }
+.fh-case-input {
+  flex: 1 1 auto; min-width: 0; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid var(--fh-line); background: var(--fh-panel); color: var(--fh-ink);
+  font-family: var(--fh-mono);
+}
+.fh-case-input:focus { outline: 2px solid var(--fh-accent); outline-offset: 0; }
+.fh-case-msg { margin: 8px 0 0; color: var(--fh-ok); }
+.fh-case-msg.is-bad { color: var(--fh-bad); }
+.fh-case-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: 8px; color: var(--fh-ink-mute); font-size: 0.92em; }
+.fh-case-locked { margin: 6px 0 0; color: var(--fh-ink-mute); font-size: 0.92em; }
+.fh-case-answer { margin: 0 0 6px; }
+.fh-case-oneway { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.92em; color: var(--fh-ink-mute); }
+.fh-case-oneway .fh-example { overflow-wrap: anywhere; text-align: left; }
+.fh-case-done { border: 2px solid var(--fh-accent); border-radius: 8px; padding: 8px 12px; margin-top: 4px; }
+.fh-case-done h3 { margin: 0 0 6px; color: var(--fh-accent-ink); }
+.fh-case-sum { border-collapse: collapse; margin: 0 0 6px; }
+.fh-case-sum th { text-align: left; font-weight: normal; color: var(--fh-ink-mute); padding: 2px 16px 2px 0; }
+.fh-case-sum td { font-weight: bold; padding: 2px 0; }
+/* P4: badges, on the completion card only. Earned ones carry the accent;
+   the rest read as muted advice. */
+.fh-case-badges { border-top: 1px solid var(--fh-line); margin-top: 8px; padding-top: 8px; }
+.fh-case-badges h4 { margin: 0 0 6px; color: var(--fh-accent-ink); }
+.fh-case-badge-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.fh-case-badge { display: flex; flex-direction: column; gap: 1px; padding: 4px 0 4px 10px;
+  border-left: 3px solid var(--fh-line); margin-bottom: 4px; }
+.fh-case-badge.is-earned { border-left-color: var(--fh-accent); }
+.fh-case-badge-name { font-weight: bold; }
+.fh-case-badge:not(.is-earned) .fh-case-badge-name { color: var(--fh-ink-mute); }
+.fh-case-badge-why { color: var(--fh-ink-mute); font-size: 0.92em; overflow-wrap: anywhere; }
+.fh-case-badge-more { margin: 6px 0 4px; color: var(--fh-ink-mute); }
+.fh-case-badge-why code { font-family: var(--fh-mono); color: var(--fh-accent-ink); }
+/* P3: the ladder, at the foot of the completion card. */
+.fh-case-ladder { border-top: 1px solid var(--fh-line); margin-top: 8px; padding-top: 8px; }
+.fh-case-ladder p { margin: 0 0 6px; }
+.fh-case-ladder-lead { font-weight: bold; }
+.fh-case-ladder-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.fh-case-ladder-code { font-family: var(--fh-mono); font-size: 1.05em; color: var(--fh-accent-ink); }
+/* P6: the hand-in report, its button last on the card and its text in a
+   wide modal. The box keeps each line whole and scrolls sideways, because a
+   query wrapped mid-term reads as two. */
+.fh-case-report {
+  border-top: 1px solid var(--fh-line); margin-top: 8px; padding-top: 8px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.fh-report-box { min-height: 46vh; white-space: pre; overflow: auto; }
+.fh-report-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.fh-report-status { color: var(--fh-ink-mute); }
+a.fh-btn { display: inline-block; text-decoration: none; }
+/* P7: the faculty board. Codes and names never break mid-token: the table
+   scrolls sideways inside its own box instead. */
+.fh-board-input { min-height: 120px; white-space: pre; overflow: auto; }
+.fh-board-count { margin: 10px 0 4px; }
+.fh-board-wrap { overflow-x: auto; }
+.fh-board-table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; }
+.fh-board-table th, .fh-board-table td {
+  text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--fh-line); white-space: nowrap;
+}
+.fh-board-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.fh-board-sort {
+  font: inherit; font-weight: 600; color: var(--fh-accent-ink);
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.fh-board-sort:hover { text-decoration: underline; }
+.fh-board-open { font-family: var(--fh-mono); color: var(--fh-accent-ink); padding-left: 0; }
+.fh-board-problems h4 { margin: 10px 0 4px; }
+.fh-board-problems ul { margin: 0; padding-left: 20px; }
+
 @media (max-width: 1180px) {
   :root {
     --fh-devices-w: minmax(180px, 0.9fr);
@@ -936,14 +1167,32 @@ i.fh-dash-c-warn { background: var(--fh-chart-warn); }
   .fh-window { display: none; }
 }
 
-/* Two dashboard columns on a mid-width screen. Declared before the 760px
-   block, which narrows it again to one. */
 @media (max-width: 1100px) {
-  .fh-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fh-dash-span3 { grid-column: span 2; }
+  /* Too narrow to push the panes aside: the panel lies over them instead. */
+  body.fh-cases-open .fh-main, body.fh-cases-open .fh-dash { margin-right: 0; }
+  :root, html.fh-hivis { --fh-cases-w: min(440px, 100vw); }
 }
 
-@media (max-width: 760px) {
+/* Two dashboard columns on a mid-width dashboard: a third becomes a half and
+   two thirds the full width. By the dashboard's width, not the window's, so
+   it also applies beside the Cases panel. Measured: below 1240px a third is
+   too narrow for a donut and its legend side by side. Declared before the
+   760px block, which narrows it again to one. */
+@container fh-dash (max-width: 1260px) {
+  .fh-dash-s4 { grid-column: span 6; }
+  .fh-dash-s8 { grid-column: 1 / -1; }
+  /* The odd panel out takes the row and lays its groups side by side. */
+  .fh-dash-hl { grid-column: 1 / -1; }
+  .fh-dash-hl .fh-dash-health { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fh-dash-hl .fh-dash-hhead { border-top: 0; margin-top: 0; padding-top: 4px; }
+}
+
+/* U18: one pane at a time below 800px. The three panes' floors (180, 380 and
+   220px, the same DEV_MIN, COL_MIN and SIDE_MIN ui.js fits a drag to) plus two
+   6px splitters and 6px of padding a side come to 804px, so between 761px and
+   797px, where this used to start at 760, the Collector screen scrolled
+   sideways. The dashboard was never too wide and keeps its own step below. */
+@media (max-width: 800px) {
   .fh-main { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   /* One pane at a time, chosen by the switcher, so there is nothing to
      resize. */
@@ -952,11 +1201,17 @@ i.fh-dash-c-warn { background: var(--fh-chart-warn); }
   body[data-pane="collector"] #fh-log-pane,
   body[data-pane="side"] #fh-side-pane { display: flex; }
   .fh-paneswitch { display: flex; }
+}
+@media (max-width: 760px) {
   .fh-dash-grid { grid-template-columns: minmax(0, 1fr); }
-  .fh-dash-span2, .fh-dash-span3 { grid-column: auto; }
-  .fh-dash-srow { grid-template-columns: minmax(0, 1fr) minmax(80px, 140px) 70px auto; gap: 8px; }
-  .fh-dash-msg { grid-template-columns: auto auto minmax(0, 1fr); }
-  .fh-dash-mtext { grid-column: 1 / -1; }
+  .fh-dash-s4, .fh-dash-s8, .fh-dash-s12, .fh-dash-hl { grid-column: auto; }
+  .fh-dash-hl .fh-dash-health { grid-template-columns: minmax(0, 1fr); }
+  .fh-dash-hl .fh-dash-hhead { border-top: 1px solid var(--fh-line); margin-top: 4px; padding-top: 8px; }
+  .fh-dash-srow { grid-template-columns: minmax(0, 1fr) minmax(80px, 140px) 70px; gap: 8px; }
+  .fh-dash-when, .fh-dash-update { flex: 1 1 auto; }
+  .fh-dash-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fh-dash-cside { justify-content: center; }
+  .fh-dash-legend { max-width: none; }
 }
 /* The switcher picks a pane, so it has nothing to do while the dashboard has
    the screen. After the breakpoint above, which would otherwise win. */
@@ -967,7 +1222,49 @@ body[data-screen="dash"] .fh-paneswitch { display: none; }
 @media (max-width: 720px) {
   .fh-code-label { display: none; }
 }
-@media (max-width: 480px) {
+/* U17: the toolbar on a phone. The tools never shrank, so below 480px (552
+   with the Cases button) they ran off the right edge, clipped the hamburger
+   and scrolled the page sideways, and up to 567px they ate the right gutter.
+   The drawer already holds New (New Environment) and Company Info (Docs,
+   Company and Network), so they leave the bar first: New below 600px, where
+   Company Info also reads Info, as Nightshift moved its own Info up when its
+   Dashboard button joined. */
+@media (max-width: 600px) {
+  #fh-new-btn { display: none; }
   .fh-company-full { display: none; }
   .fh-company-short { display: inline; }
+}
+/* Below 480px Info goes too, and so does the brand, which had already shrunk
+   to nothing here. The buttons and the hamburger narrow through
+   --fh-tb-pad-x, and the code box takes the rest of the row: the whole code
+   at 360px and up with Cases on, and if the row is shorter still it gives way
+   rather than the page, scrolling its own text. */
+@media (max-width: 480px) {
+  :root { --fh-tb-pad-x: 10px; }
+  .fh-toolbar .brand, #fh-company-btn { display: none; }
+  .fh-toolbar .tools { flex: 1 1 auto; min-width: 0; }
+  .fh-code-box { flex: 1 1 auto; min-width: 0; }
+  .fh-code-input { flex: 1 1 auto; min-width: 0; }
+}
+/* U17, High Visibility: the same three steps at wider windows. Its 17px type
+   makes every control on the bar about two fifths wider (measured: the full
+   bar needs 682px with Cases on the Collector screen, 722 with the code
+   label, and 535 once New and Company Info have gone), so the label goes at
+   760px rather than 720, New and Info at 700 rather than 600, and the phone
+   bar comes in at 560 rather than 480. A media query cannot ask for the
+   class, so these repeat the rules above under html.fh-hivis. */
+@media (max-width: 760px) {
+  html.fh-hivis .fh-code-label { display: none; }
+}
+@media (max-width: 700px) {
+  html.fh-hivis #fh-new-btn { display: none; }
+  html.fh-hivis .fh-company-full { display: none; }
+  html.fh-hivis .fh-company-short { display: inline; }
+}
+@media (max-width: 560px) {
+  html.fh-hivis { --fh-tb-pad-x: 10px; }
+  html.fh-hivis .fh-toolbar .brand, html.fh-hivis #fh-company-btn { display: none; }
+  html.fh-hivis .fh-toolbar .tools { flex: 1 1 auto; min-width: 0; }
+  html.fh-hivis .fh-code-box { flex: 1 1 auto; min-width: 0; }
+  html.fh-hivis .fh-code-input { flex: 1 1 auto; min-width: 0; }
 }

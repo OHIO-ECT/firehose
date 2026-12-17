@@ -97,7 +97,10 @@
     baseline:  0x85EBCA6B,
     fault:     0x9E3779B9,
     herring:   0xC2B2AE35,
-    transport: 0x7FEB352D
+    transport: 0x7FEB352D,
+    // Not a world pass: Cases (P1) reads a finished world and the world never
+    // reads this, so turning Cases on cannot change one.
+    cases:     0x165667B1
   };
 
   function derive(seedUint, k) {

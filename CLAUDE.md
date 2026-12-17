@@ -200,6 +200,7 @@ streams spun off by XOR.
 | fault | `0x9E3779B9` | which faults, which devices, stage timing |
 | herring | `0xC2B2AE35` | which red herrings, where, when |
 | transport | `0x7FEB352D` | loss, skew, suppression, relay rewriting, rotation. Runs last. |
+| cases | `0x165667B1` | not a world pass: the Cases mode's questions (P1), drawn from a finished world that never reads them |
 
 Pass order is baseline, then faults, then red herrings, then transport.
 
@@ -319,18 +320,23 @@ because invariant 1 is the check most likely to break silently.
 | `FH1-<M1><M2><SEED7>` | A playable environment. Nine-character body. |
 | `FHO-<M1><M2>` | Assignment code. Settings, no seed, so every student gets their own environment under identical parameters. |
 | `FH4-<PACKED><M1><M2><NONCE>` | Pinned fault. |
+| `FHC-<B9><C10><G1><K2>` | Completion code (P7): a finished set of cases, read by the faculty board. Never opens an environment. |
 | `#auth=` | URL-safe base64 of an authored environment JSON. |
 
 The two mode chars pack, in this order:
 
 ```
 idx = ((((scaleIdx*3 + familyIdx)*3 + faultCountIdx)*3 + transportIdx)*2 + hintsBit)*2 + assignBit
+idx += 540 when Cases is on
 ```
 
 `scaleIdx` 0 to 4 (Single to Firehose), `familyIdx` 0 to 2 (infra, security,
 mixed), `faultCountIdx` 0 to 2 (one, two, two with one a diversion),
-`transportIdx` 0 to 2 (clean, realistic, hostile), `hintsBit`, `assignBit`.
-Range 0 to 539 in two base36 characters, leaving 756 reserved values.
+`transportIdx` 0 to 2 (clean, realistic, hostile), `hintsBit`, `assignBit`,
+and since 2026-10-09 the Cases mode (P1), added in the spare range on top of
+the old index rather than as a new low bit, so every code minted before it
+still means exactly what it meant. Range 0 to 1079 in two base36 characters,
+leaving 216 reserved values.
 
 ### An out-of-range mode index is rejected, never clamped
 
@@ -343,8 +349,8 @@ misdescribes its own world is worse than no code at all.
 
 ### `resolveLoadCode(raw)` is the only entry point
 
-Wired to the boot hash, `hashchange`, the footer code box, and the menu Load
-prompt.
+Wired to the boot hash, `hashchange`, the footer code box, the menu Load
+prompt and the Today's Environment row.
 
 **Why:** The build prompt, section 12, and the same contract in Hostbound,
 DigSite, and Nightshift.
@@ -353,6 +359,82 @@ DigSite, and Nightshift.
 never reach the generator. Resolving an `FHO-` code sets the settings globals as
 a side effect and mints a fresh `FH1-` that takes over `location.hash`, so a
 student's own reloads reproduce their own environment.
+
+### A completion code carries the marks, never the work (P7)
+
+The hand-in report's **Completion** line holds one code a faculty board
+reads: the environment's nine character body, the five cases at two base36
+places each (`solved + 2*onPar + 4*misses + 16*min(queries, 80)`, at most
+1295), the badges as a four bit mask, and two check characters.
+`cases.completionCode` writes it; `cases.readCompletion` is the only reader.
+
+**Why:** User decision, 2026-10-09, choosing a one-line code that faculty
+paste over whole reports pasted into the board ("2, then build P7").
+
+**How to apply:**
+
+- **The check is ISO/IEC 7064's pure system with modulus 1271 and radix 36**,
+  not a hash. 1271 is 31 times 41, and no difference between two base36
+  digits, nor 36, nor 35, shares a factor with it, so every single mistyped
+  character and every swap of two neighbours is refused; `t_cases.js` tries
+  every one. A truncated hash (FNV-1a mod 1296 was the first draft) lets
+  about one change in 1,300 through.
+- **It catches typing, not forgery.** The arithmetic is in a public file, so
+  a student can mint a perfect code. The P7 row accepted that from the start:
+  the board is practice, never a grade, and every guide says so. Do not add
+  a secret to the check; it would only make the arithmetic look like security.
+- **Contradictions are refused as edited**: on par but not solved, solved
+  after three misses, Clean Run with a miss, a clean set without Clean Run,
+  or an environment without Cases. Each refusal has a reason the board
+  prints.
+- **Queries stop counting at 80 a case**, and a code at the cap says so, so
+  the board shows `80+` rather than a wrong number.
+- **A change of format takes a new prefix**, never a new meaning for `FHC-`,
+  so a code handed in this term still reads next term.
+
+### Today's environment is one code per local date (P5)
+
+**Today's Environment**, the menu row under New Environment, opens
+`codes.dailyCode()`: the local date as `YYYYMMDD` through three bijective
+rounds as the seed, at the current settings. The Share card names it
+("Today's environment at these settings is ...") or says the one on screen is
+it.
+
+**Why:** User direction, 2026-10-09: "build P5", step 5 of the gamification
+plan. Hostbound's "Today's network" (its U8) is the model: a class talks about
+one environment without anybody passing a code around.
+
+**How to apply:**
+
+- **The settings are part of it.** The date fixes the seed body only; the mode
+  chars are whatever is set, so Campus with Cases on and with Cases off are two
+  codes over one world, and another tier is another world. The Share card says
+  so, because a student on other settings will otherwise insist they opened
+  today's.
+- **It resumes**, unlike Hostbound's, which saves nothing for its daily
+  network because a run there races a clock that a closed tab would pause.
+  Firehose has no clock to race, and U15's direction is that a refresh never
+  restarts the work. Revisit this if a clock lands (U5) and a daily race is
+  wanted.
+- **A second press while on it does not rebuild.** Opening the code on screen
+  would rebuild it and then offer to resume the work just saved, so the row
+  says the student is already there.
+- **Two dates never share an environment.** The mix was Hostbound's
+  `dailySeed`, whose multipliers come from the value being mixed, so it is not
+  one to one: the new harness found seventy pairs of days in 2026 to 2028 with
+  one seed (3 February and 9 June 2026, for one). It is now `rng.mix`'s three
+  avalanche rounds, each a bijection on 32 bits. Nothing had exposed the old
+  daily code, so no code anybody holds changed. Keep any replacement one to
+  one; `t_world.js` checks three years of dates.
+- **Nothing is stored and nothing marks a code as daily.** Today's code is an
+  ordinary `FH1-` code that changes at local midnight by the computer's clock;
+  `dailyCode(d)` takes a date only so the harness can name one.
+- **Tested** by `testing/t_world.js` (one code all day at the current
+  settings, the next day another, three years of days all distinct, Cases off
+  another code over the same world, another tier the same seed body and
+  another world) and `testing/daily.py` (the row, the second press, the Share
+  card both ways, a refresh resuming the day's work, Cases keeping it today's,
+  another tier).
 
 ---
 
@@ -472,9 +554,9 @@ firehose so that a refresh of the browser doesn't restart the exercise."
   so a snapshot holds only what a student did: the query that last ran and an
   unsubmitted draft, the history, the device filter, the selected device and
   message, the screen, the view and format toggles, follow, the tab and pane,
-  the dashboard range and open tables, the splitter widths and the three
-  scroll positions. The query is run again on Resume, never restored from a
-  saved result.
+  the dashboard range, search and open tables, the splitter widths and the
+  three scroll positions. The query is run again on Resume, never restored
+  from a saved result.
 - **One gate.** `resume.vet` is the only reader and is type-restricted: a
   wrong version, another code, another world (`model.fingerprint`, so a
   generator change retires every old snapshot by itself), a row past the end,
@@ -520,6 +602,169 @@ welcome flag. Environment state is never persisted", and under Rejected,
 "Persisting environment progress. Reopening a code starts fresh." Reversed by
 the direction above.
 
+### Cases are questions the engine proves
+
+Cases is a mode: five questions about the environment on screen, one per
+skill, in order (Find with a quoted phrase, Count with a filter and an hour,
+Rank with `count by`, Timeline with `first` or `last`, Absence with
+`silence`). A **Cases** button in the toolbar opens a side panel; the student
+answers in it and works in the ordinary query box. `src/cases.js` generates
+and draws them; `ui.js` holds their state.
+
+**Why:** User direction, 2026-10-09: build steps 1 and 2 of the gamification
+plan (TODO P1 and P2), with four decisions: the toolbar button opening a side
+panel, Cases as a mode rather than always on, three tries then a reveal plus a
+**Show me** that costs the par mark, and (for P3) the next tier's code handed
+over when every case is solved.
+
+**How to apply:**
+
+- **A mode in the code.** The mode chars carry it in the spare range, 540 on
+  top of the old index, so every code minted before Cases means what it always
+  meant and a Cases code is the same settings 540 higher (section 3). An
+  `FHO-` code carries it too, so a posted assignment can switch Cases on for
+  the class. Turning it on or off from the menu re-stamps the code through
+  `app.recode` without rebuilding, because `seedFromCode` strips the mode
+  chars and the world cannot change; the saved work follows the new code.
+- **Generated, never written.** Each skill draws from `rng.STREAM.cases`
+  mixed with its own index, after the world is built, so a new variant for one
+  skill cannot reshuffle another, the world never reads the stream, and a
+  class holding one code gets the same five. Candidates are shuffled once and
+  walked; checking one draws nothing.
+- **Every answer is proved.** `cases.js` counts each answer by a direct scan;
+  `testing/t_cases.js` runs every reference query through the engine, at every
+  tier over six seeds, and fails on any difference, the arrangement that holds
+  the dashboard to its printed searches. Computing the answer by running the
+  query would make that check prove nothing.
+- **The dashboard never answers a case.** Count is scoped to a site or role
+  and an hour (notices, not warnings, when there is nothing to scope by), Rank
+  to warnings by role or tagged apps in a two hour span or the busiest device
+  in one, Timeline skips a last error the Latest errors card shows, and
+  Absence never uses the 30 minute silence. The harness checks that no
+  reference query is one the dashboard prints, at any range.
+- **Answers a student would type.** Hosts and apps in any case, counts with or
+  without commas, times as `h:mm` or `hh:mm(:ss)`. A blank or malformed answer
+  explains the form and is not a miss; three misses reveal the case.
+- **Single tier asks when, not which.** With one device, "which device logged
+  this line" answers itself, so Find asks for the time instead.
+- **Par (P2) is queries.** Every case's par is the fewest queries that answer
+  it (one, so far). Every query run while a case is the open one counts toward
+  it, except the same text twice in a row and a finished case's chip, which
+  runs its reference query uncounted. Cases open in order so a query always
+  belongs to exactly one case.
+- **Marks side by side, never a score.** Each case reads On par, +N over par,
+  with its misses, or Revealed; the completion card lists Solved, On par,
+  Misses and Revealed separately, and says Clean run when all five are solved
+  on par with no misses. Section 1 rejects a single collapsed score.
+- **The ladder (P3): only solved cases count** (user, 2026-10-09: "no, only
+  solved cases count"). Five solved, misses allowed, hand over the code for an
+  environment one tier up with Cases on and every other setting kept, seeded
+  from this world on the cases stream so the same code always leads to the
+  same next code and a class on one code climbs together. At Firehose tier it
+  hands over another environment at the top. Nothing is stored: the
+  progression is the codes, as in Hostbound's cipher ladder. A revealed case
+  shows its answer, so it earns nothing, and the card tells the student to
+  press New for a fresh environment at the tier. Start fresh on the resume
+  card does reset the cases of an environment whose answers a student has
+  already seen, so the ladder is motivation rather than a credential, the same
+  caveat P7 carries for the faculty board.
+- **Badges (P4) are read from the queries, and shown only when all five are
+  done**, never mid-case, so a badge can never point at an answer. Each case
+  records the text of every query that counted toward it (`qs`, at most 100).
+  **Pivot**: a host, address or app from one query's result used as a filter
+  in the next; the earlier query is run again to see what it returned, and a
+  value the case's question already named does not count. **Absence Is
+  Evidence**: a case solved (not revealed) with the student's own `gap` or
+  `silence`; the finished-case chip never counts, so it cannot be farmed.
+  **Prefix Thinking**: a `src` filter on a prefix. **Clean Run**: all five on
+  par with no misses and nothing revealed. The card lists what was earned with
+  why, queries in code, and the rest with how to earn them. Worked out once
+  per finished set (`ui.caseBadges` memoizes), because Pivot runs queries.
+- **The hand-in report (P6) is the completion card as text.** A **Hand-in
+  report** button, last on the card and only there, opens a wide modal with
+  `cases.report`'s lines in a read-only box, a **Copy** button (the clipboard
+  API, falling back to selecting the text and saying how to copy it) and a
+  **Download .txt** link on a `data:` URI, after Hostbound's run report; all
+  three work from `file://`. The report holds the code, the company, when it
+  was made, the four marks, the badges and the next tier's code or why there
+  is none, then every case with its question (and the log line it quotes), the
+  answer, its mark, each query that counted toward it and the query that finds
+  it, then the badges with their reasons. It is a report, not proof: the text
+  can be edited, and what makes it checkable is the code at its top, which
+  builds the same five cases, and the queries, which can be run again. Nothing
+  new is stored; it is drawn from the progress the snapshot already keeps.
+- **Progress rides in the resume snapshot** (U15): each case's state, queries
+  and misses, and whether the panel was closed. `resume.vet` refuses a
+  snapshot with the wrong number of cases, an unknown state, more than three
+  misses, or an open case before a finished one.
+- **The panel is a fixed sibling under the toolbar**, like the drawer and the
+  builder. Open, it takes `--fh-cases-w` off the panes and the dashboard on a
+  wide window and lies over them below 1100px. High Visibility widens it.
+- **Tested** by `testing/t_cases.js` (the engine agrees with every answer,
+  determinism, a byte-identical world with Cases on, no dashboard query, the
+  checker, the marks, the ladder's code and that a revealed case earns
+  nothing, each badge earned and not, the hand-in report line by line) and
+  the completion code (P7: read back, every single change and swap refused,
+  each contradiction refused, the cap, the report's Completion line) and
+  `testing/cases.py` (the real page: the menu toggle and the code, a blank and
+  a wrong answer, par counting, Show me, three misses, the completion card,
+  the hand-in report with its download and Copy, a refresh resuming the cases
+  and a closed panel, the mode off, an `FHO-` code, a full solve at Small
+  climbing to Campus, a full solve at Firehose staying at the top, a narrow
+  window).
+
+### The faculty board reads completion codes, one mark at a time
+
+**Faculty Board**, under Share in the menu, is a wide modal behind the
+faculty passphrase: a box for students' completion codes, one per line, and
+under it a table with a row a student, a column a mark (Solved, On par,
+Misses, Revealed, Queries, Badges) plus the student, the tier and the
+environment. `src/board.js` reads the paste and draws the table; `menu.js`
+holds the gate, the paste and the sort.
+
+**Why:** User direction, 2026-10-09, building TODO P7 as planned: "Faculty
+paste students' completion codes into a panel behind the faculty passphrase
+and sort by any one mark."
+
+**How to apply:**
+
+- **One mark at a time, never a score.** Every column sorts on its own (the
+  good end first: most solved, fewest misses) and a second press reverses it;
+  ties go by name, then line. Nothing adds two marks together, section 1's
+  rule, and `t_board.js` fails on a column named score, total or points.
+- **The gate is Nightshift's, word and rule**: the passphrase `mcclure`, asked
+  by a prompt that shows Nightshift's hint, kept in `firehose.faculty` with an
+  in-memory mirror for a `file://` page whose storage throws. Soft on purpose:
+  it gates the board, never play, and a student who finds it sees a board of
+  codes they would have to be handed. The guides do not print it, as
+  Nightshift's do not. The Firefox reset clears it with the other three
+  preference keys, and Clear Local Data locks it again.
+- **Nothing pasted is stored.** The paste and the sort live in `menu.js` for
+  the visit, so closing the board or opening a student's environment and
+  coming back keeps them, and a refresh forgets them. Students' names and
+  marks never reach `localStorage`; `board.py` checks.
+- **A line is a code and a label.** The first `FHC-` code on a line is read,
+  and the rest of the line, less every code on it, the report's
+  `Completion :` lead and the separators around it, names the row, so a
+  spreadsheet's name and code columns paste straight in. A line with no code
+  is skipped and counted. A mistyped or edited code, something that only looks
+  like a code, two codes on a line and one code handed in twice are each
+  listed with the line number and the reason; the duplicate's row still
+  shows, because two students with one code is the thing to see.
+- **Open** on a row opens that student's environment with Cases on, so the
+  work can be checked against the questions they were given.
+- **Download .csv** is the board as sorted. A cell a spreadsheet would run as
+  a formula (`=`, `+`, `-`, `@`) opens with an apostrophe, because a label is
+  whatever was on the pasted line.
+- **Tested** by `testing/t_board.js` (reading a paste: labels, the skipped
+  line and every kind of problem; every column sorted both ways; the CSV's
+  quoting and formula guard; the table as drawn) and `testing/board.py` (the
+  real page: a Completion line taken from a real report, the row under Share,
+  a wrong passphrase, the right one in any case, a paste read as typed,
+  sorting and reversing, reopening with the paste kept and no second prompt,
+  Open, a refresh keeping the unlock and forgetting the paste, and Clear Local
+  Data locking it).
+
 ### The hamburger drawer is ENE's, and its submenus pop out to the left
 
 The main menu is a body-level `.dropdown-drawer` positioned against the
@@ -536,7 +781,9 @@ drawer at `button.bottom + 4` and `right: 16px`; submenu at
 only when it would otherwise run off the bottom of the window.
 
 The rows are ordered the way ENE orders its drawer: **actions first**
-(New Environment, Tier, Load Code), then a single `Share` section heading,
+(New Environment, Today's Environment, Tier, Cases, Load Code), then a single
+`Share` section heading over Share This Environment and the Faculty Board
+(P7), the board there because it is the other half of sharing,
 then a **Settings** submenu holding the display preferences with the
 destructive row last, then a **Docs** submenu holding everything there is to
 read (Getting Started, Query Reference, and a new-tab link per guide plus the
@@ -634,8 +881,9 @@ border, a transparent 14ch mono input), the outlined buttons (Dashboard,
 Company Info and End shift there; Dashboard, Company Info and New here: 2px,
 6px radius, `6px 14px`, bold), and the hamburger (Putnam on light, muted ink on
 dark, 1.25rem). Code box and buttons share one height, `--fh-tb-h`,
-Nightshift's `--ns-tb-h` formula. Company Info shortens to Info below 480px,
-as Nightshift's does at its own narrow width.
+Nightshift's `--ns-tb-h` formula, and one side padding, `--fh-tb-pad-x`.
+Company Info shortens to Info below 600px, as Nightshift's does at its own
+narrow width.
 
 The received-count readout pill that stood beside the code box was removed on
 2026-10-07 (user: "Remove "X received" box from title bar"); the dashboard's
@@ -662,15 +910,66 @@ tokens (`--fh-tb-hover`, `--fh-tb-hover-ink`, `--fh-tertiary-hover`,
 came out of the 14ch and clipped the last character of a code. If Nightshift's
 bar changes, re-measure rather than copy by eye.
 
+### On a phone the toolbar gives way, never the page
+
+Below 600px New leaves the bar; below 480px Company Info and the brand go
+too, the buttons and the hamburger narrow from 14px to 10px of side padding
+through `--fh-tb-pad-x`, and the code box takes whatever is left of the row.
+Nothing is lost: New Environment is the drawer's first row and Company and
+Network is in Docs. Above 600px the bar is exactly what it was. High
+Visibility takes the same three steps at wider windows: the code label at
+760px rather than 720, New and Info at 700 rather than 600, and the phone bar
+at 560 rather than 480.
+
+**Why:** Measured 2026-10-09 (user: the toolbar "overflows the page at phone
+widths"): the tools were a fixed 391px, 460 with the Cases button, so at
+375px and 390px the bar ended at 419px, the hamburger was clipped and the
+page scrolled sideways. With Cases the overflow ran up to 552px, and to 567px
+the bar ate the right gutter. High Visibility followed the same day (user:
+"fix the High Visibility overflow too"): with Cases on it still overflowed at
+485 to 515px and 605 to 665px.
+
+**How to apply:**
+
+- **A control added to the bar is measured at 320px with Cases on**, on the
+  Collector screen, whose button label is the wider one. If it does not fit,
+  it gets a drawer row first and then leaves the bar on a phone, the way New
+  and Company Info do; a control with no row in the drawer cannot leave.
+- **The code box is the one control that shrinks.** It shows the whole code
+  at 360px and up in every combination; at 320px with Cases on it shows nine
+  or ten of thirteen characters and scrolls the rest inside its own box,
+  rather than push the hamburger off the screen.
+- **High Visibility has its own steps, measured, not scaled.** Its 17px type
+  makes every control about two fifths wider: the full bar needs 682px with
+  Cases on the Collector screen, 722 with the code label, and 535 once New
+  and Info have gone. A media query cannot ask for `html.fh-hivis`, so the
+  three blocks repeat the rules under that class at 760, 700 and 560px. A
+  control added to the bar is measured in High Visibility too, and moves
+  these steps if it needs to. The code shows whole from 420px up with Cases
+  on and from 360px without; at 320px with Cases on the Collector screen the
+  box has room for only two or three characters and scrolls the rest.
+- **Tested** by `testing/toolbar.py`: the page is exactly as wide as the
+  window, every control inside it and the hamburger on its 16px gutter, at
+  widths on either side of every step in both modes, from 320px to 1400px, on
+  both screens, Cases on and off, light and dark, with each step, the label,
+  the padding and the whole code checked where they should be, and the wide
+  layout held to what it was. Run against the bar as it stood before U17, it
+  found the page wider than the window in 142 of its 312 sweeps (50 normal,
+  92 in High Visibility). A 1px sweep from 320px to 1700px in both modes
+  found nothing left on the toolbar.
+
 ### The dashboard opens every environment, and every panel is a search
 
 `src/dash.js` draws a SIEM-style dashboard in the panes' place, and every
 environment opens on it. The toolbar's first button names where a press goes:
-Collector from the dashboard, Dashboard from the panes. Key indicators across
-the top, then volume and warnings over time, severity, the hosts with the most
-errors, apps, roles, sites, authentication failures, log source health and the
-latest errors, all scoped by one row of range chips (whole window, 4 hours, 1
-hour, 15 minutes).
+Collector from the dashboard, Dashboard from the panes. Since U16 it is laid
+out like Wazuh's: Dashboard and Events tabs, a search row (the search box, a
+time picker and Update) over a row of filter pills with **+ Add filter**, a
+strip of six large counters, then titled panels with their legends on the
+right: messages by severity over time beside a top apps donut and a volume by
+role donut, errors and worse by host over time beside the severity bars,
+authentication failures by host, log source health, volume by site, and a
+latest alerts table last.
 
 **Why:** User direction, 2026-10-07: "add a dashboard that will be the default
 page that loads", pointing at Google SecOps, Splunk Enterprise Security and
@@ -678,16 +977,46 @@ CyberSilo for what a SIEM dashboard holds. Those references agree on the shape
 (key indicators on top, volume and severity over time, top-N breakdowns,
 source health) and, in Chronicle's and Splunk's case, on every widget being a
 query you can open. That last property is what keeps a dashboard from undoing
-the lesson: it shows the language rather than replacing it.
+the lesson: it shows the language rather than replacing it. Then 2026-10-09:
+"I want to update the dashboard for Firehose to look more like. Wazuh's
+dashboard", with the user choosing the layout plus a search bar over a layout
+alone, and the Izzy brand colours over Wazuh's blue.
+
+**The search is text, and the pills are that text.** Wazuh keeps its filter
+pills apart from its query. Here each pill is one top-level term of the
+dashboard search, read by `dash.splitTerms` with the real tokenizer (an `or`
+at the top level makes the whole search one pill), so removing a pill removes
+exactly those words and the box always says what is applied. Pressing a
+legend entry, a donut segment, a severity bar, a site, a host link or a column
+**writes a term** into the search, never a hidden filter: the filter
+builder's rule, and **+ Add filter** is that builder pointed at the dashboard
+box. A term already there is not added twice. A column writes
+`between hh:mm hh:mm`, and a window replaces the one already in the search,
+so the picker then reads Custom; choosing a preset takes the written window
+back out.
+
+**The dashboard search filters; it never stages.** A pipe is refused with
+"the dashboard search filters, and stages run in the Collector", and a `by`
+clock is refused too, because each panel already brings its own stage. A
+refused search keeps its text in the box with the reason under it, and the
+panels keep the last search that worked. Events and every counter open the
+Collector on the dashboard search plus their own terms.
 
 **How to apply:**
 
-- **Every number is a search's answer, and proved so.** Each tile, bar, column
-  and card prints its query and opens it in the collector when pressed, by
-  writing it into the box and running it, exactly as if typed. `dash.js`
-  counts in one pass for speed; `testing/t_dash.js` runs every printed query
-  through the engine at every range and fails on any difference. A new panel
-  ships with its query and its line in that harness, or not at all.
+- **Every number is a search's answer, and proved so.** Each panel prints its
+  query at its foot and opens it in the collector from there or from its
+  corner, by writing it into the box and running it, exactly as if typed. A
+  panel's query is `dash.compose`: the dashboard search first, then the
+  panel's own terms, then the window, then its stage. `dash.js` counts in one
+  pass over the scoped rows for speed; `testing/t_dash.js` runs every printed
+  query through the engine at every preset and under eight searches (among
+  them a site, a regex, an `or`, `app=""`, a `between` and a `not` with a
+  `since`) and fails on any difference, down to each column of each band and
+  host. A new panel ships with its query and its line in that harness, or not
+  at all.
+  `testing/dashboard.py` presses everything a student can in a real page and
+  checks the pills and printed searches as text.
 - **Columns are wall-clock bins with `[from, to)` edges**, the same edges
   `between hh:mm hh:mm` uses, so a column's drill down returns exactly its
   count, and `| rate Nm` buckets the same way. Bins are whole minutes; an
@@ -703,16 +1032,44 @@ the lesson: it shows the language rather than replacing it.
   Nightshift kept host rankings off its dashboard because they pointed at the
   incident. The quiet-devices tile is a count that opens `| silence 30m`; it
   names nobody, and invariant 7 keeps benign quiet devices in every world.
-- **Colour has a job each.** One accent for every single-series mark. The
-  stacked chart's two bands (error and worse, warning) use
-  `--fh-chart-err` and `--fh-chart-warn`, run through the dataviz palette
-  validator against this sheet's light and dark panels; the log pane's
-  severity colours failed as fills and are not reused. Every chart has a table
-  twin, and every tooltip value is also in a table or on the bar.
+- **Colour has a job each, and follows the entity, never its rank.** One
+  accent for every single-series mark. The severity histogram stacks four
+  bands: err and worse (`--fh-chart-err`) at the baseline and warning
+  (`--fh-chart-warn`), the validated pair, then notice and info as neutrals
+  (`--fh-chart-notice`, `--fh-chart-info`) so the bad slivers stand out. Apps,
+  roles and hosts take five categorical slots in fixed order, Cutler Green,
+  Marigold, blue, orange and violet (`--fh-cat-1` to `--fh-cat-5`), plus a
+  neutral `--fh-cat-other`; everything past five folds into Other. All of them
+  went through the dataviz palette validator on adjacent pairs against this
+  sheet's light and dark panels, and the dark set is its own steps, not a
+  flip. An entity keeps the slot it was first drawn in while it stays on
+  screen (`ui.js` holds the memory per environment as `dashSlots`), so
+  narrowing the search never repaints the survivors. The log pane's severity
+  colours failed as fills and are not reused. Every chart has a legend, a
+  table twin behind its foot's table button (kept open across repaints and
+  in the resume snapshot), and hover tooltips.
 - **Drawn at the width shown.** `ui.js` draws, measures the chart box and
   redraws once if the width moved, so axis text stays 11px; the model is kept
-  per environment and range, so a repaint is drawing only. Measured: 32 ms
-  for the model over 672,131 events at Firehose tier.
+  per environment, range and search, so a repaint is drawing only. Measured:
+  37 ms for the model at Firehose tier, 15 ms with a search, against budgets
+  of 400 and 600.
+- **The search is kept with the work.** `dashSearch` is in `resume.pack`,
+  `resume.vet` and `ui.restore`, and a restored search goes back through
+  `dash.scope`, so one this version would refuse is dropped rather than
+  applied.
+- **Narrow widths.** When the dashboard itself is 1260px wide or less, the
+  third-width panels go two to a row and log source health takes the full
+  width in three columns. That is a container query on `.fh-dash`, not a
+  media query, because the Cases panel (P1) takes 360px off the dashboard on
+  a wide window; below 1240px a third is too narrow for a donut and its
+  legend side by side (measured). At a 760px window everything is one column,
+  the counters go two to a row, and the alerts table scrolls inside its own
+  panel.
+
+**Superseded rule (history, 2026-10-07 to 2026-10-09):** "all scoped by one
+row of range chips (whole window, 4 hours, 1 hour, 15 minutes)". The chips
+became the time picker's presets in U16, and the search scopes every panel
+alongside them.
 
 ### The company briefing states structure, never behaviour
 
@@ -771,9 +1128,19 @@ the stylesheet's split back, and arrow keys move a focused splitter.
 fitted to the window, Detail giving way before Devices, so shrinking a window
 and growing it back restores the layout. Kept in the resume snapshot with the
 rest of the work, never on its own.
-Below 760px one pane shows at a time and the splitters are hidden, so nothing
+Below 800px one pane shows at a time and the splitters are hidden, so nothing
 there can be dragged. A `ResizeObserver` on the grid catches zoom and docked
 devtools, which fire no window resize.
+
+**The one pane step follows the floors.** The three floors (`DEV_MIN` 180,
+`COL_MIN` 380 and `SIDE_MIN` 220 in `ui.js`, the same numbers as the grid's
+`minmax` below 1180px), two 6px splitters and 6px of padding a side come to
+804px. The step was 760px until U18 (user, 2026-10-09: "switch to one pane
+below 800px"), so between 761px and 797px the Collector screen scrolled
+sideways; `testing/toolbar.py` found it. From 801px to 803px the panes fit
+with the right padding a few pixels short, and nothing scrolls. Raise a floor
+and this step moves with it. The dashboard keeps its own one column step at
+760px, because it was never too wide.
 
 ### The setting is called Tier; the code still says scale
 
@@ -965,6 +1332,14 @@ scratch copy tests itself. Scratch, and the screenshot, go in `w:\tools\fhdev`.
   shipped code rather than a port of it.
 - `testing/resume.py` reloads the real page over `file://` and HTTP and
   checks that the work comes back (U15).
+- `testing/cases.py` works through all five cases in the real page (P1, P2).
+- `testing/daily.py` opens Today's Environment in the real page (P5).
+- `testing/board.py` takes a report's completion code to the faculty board in
+  the real page (P7).
+- `testing/dashboard.py` presses every control on the dashboard in a real
+  page and checks the search and pills as text (U16).
+- `testing/toolbar.py` sweeps the window from 320px to 1400px and fails if
+  the page is ever wider than the window (U17).
 - `testing/shot.py` loads `index.html` over `file://`, runs a scripted
   interaction, writes `fhshot.png` to `w:\tools\fhdev`, and prints console errors. **Then read the
   PNG.** Do not ask the user for a screenshot of something that can be rendered.

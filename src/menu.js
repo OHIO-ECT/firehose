@@ -5,6 +5,7 @@
  *   init() ................. read preferences and draw the menu
  *   modal(title, node) ..... open the shared modal
  *   setTheme / cycleTheme .. auto to dark to light and back
+ *   showBoard() ............ the faculty board, behind the passphrase (P7)
  *
  * PERSISTENCE IS FOUR PREFERENCE KEYS PLUS RESUME SNAPSHOTS: firehose.theme,
  * firehose.hivis, firehose.faculty and firehose.welcome, and since U15 up to
@@ -38,6 +39,24 @@
   var HV_KEY = 'firehose.hivis';
   var FAC_KEY = 'firehose.faculty';
   var WELCOME_KEY = 'firehose.welcome';
+
+  /*
+   * P7: the faculty passphrase, Nightshift's word and Nightshift's rule (see
+   * its author.js). The gate is SOFT and gates the faculty board only, never
+   * play: a student who finds it can read a board of codes they would have to
+   * be handed first, which is a curiosity rather than a breach. The in-memory
+   * mirror is Nightshift's too: file:// can throw on localStorage, and
+   * without it an unlock would be forgotten on the next click.
+   */
+  var PASS = 'mcclure';
+  var PASS_HINT = 'the school short name, lower case';
+  var memFaculty = false;
+  function facultyUnlocked() { return get(FAC_KEY) === '1' || memFaculty; }
+  function unlockFaculty(pass) {
+    var ok = String(pass || '').trim().toLowerCase() === PASS;
+    if (ok) { memFaculty = true; set(FAC_KEY, '1'); }
+    return ok;
+  }
 
   var THEMES = ['auto', 'dark', 'light'];
   var NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
@@ -178,16 +197,48 @@
    * Nightshift."): Getting Started, the query reference, and a row per guide.
    * It replaced the top-level reading rows of 2026-08-15.
    */
+  /*
+   * P1: Cases is a mode, carried in the code's mode chars, so the row is a
+   * toggle at the top level beside Tier rather than a display preference in
+   * Settings. Turning it on re-stamps the code (app.recode) and leaves the
+   * environment exactly where it is, because Cases never touches the world.
+   */
+  var CASES_ROW = {
+    act: 'cases', label: 'Cases',
+    title: 'Five questions about this environment, each one proved by a query. Carried in the code, so a shared code shares them.',
+    state: function () { return NS.codes.settings.cases ? 'On' : 'Off'; },
+    on: function () { return !!NS.codes.settings.cases; }
+  };
+
+  /*
+   * P7: the faculty board sits under Share because it is the other half of
+   * sharing: Share gives a code out, the board takes students' codes back in.
+   * Its pill says whether the passphrase has been given in this browser.
+   */
+  var BOARD_ROW = {
+    act: 'board', label: 'Faculty Board',
+    title: 'Paste students\' completion codes and sort them by any one mark. Behind the faculty passphrase.',
+    state: function () { return facultyUnlocked() ? 'Unlocked' : 'Locked'; },
+    on: function () { return facultyUnlocked(); }
+  };
+
   var ITEMS = [
     { act: 'new', label: 'New Environment' },
+    // P5: one environment per local date at the current settings, after
+    // Hostbound's "Today's network", so a class can talk about the same one
+    // without passing a code around.
+    { act: 'daily', label: 'Today\'s Environment',
+      title: 'The same environment for everyone today, at the same settings' },
     // Labelled Tier, the word the toolbar and the guides use. The popout key,
     // data-scale and scaleIdx keep the older name: scaleIdx is part of the
     // share-code packing and every harness, so it is not renamed for a label.
     { popout: 'scale', label: 'Tier', build: buildScalePopout },
+    CASES_ROW,
     { act: 'load', label: 'Load Code' },
 
     { sec: 'Share' },
     { act: 'share', label: 'Share This Environment' },
+    BOARD_ROW,
 
     { popout: 'settings', label: 'Settings', build: buildSettingsPopout },
     { popout: 'docs', label: 'Docs', build: buildDocsPopout },
@@ -351,7 +402,7 @@
   function refreshBadges() {
     var nav = $('fh-menu');
     if (!nav) return;
-    TOGGLES.forEach(function (it) {
+    TOGGLES.concat([CASES_ROW, BOARD_ROW]).forEach(function (it) {
       var row = nav.querySelector('[data-act="' + it.act + '"]');
       if (!row) return;
       var badge = row.querySelector('.drawer-toggle-state');
@@ -512,6 +563,13 @@
      * High Visibility resizes the type, which resizes the drawer, so the open
      * popout is repositioned afterwards or it drifts away from its parent row.
      */
+    if (act === 'cases') {
+      // Like a preference, the drawer stays open and the pill flips under
+      // the cursor, but this one changes the code.
+      NS.app.toggleCases();
+      refreshBadges();
+      return;
+    }
     if (act === 'theme' || act === 'hivis') {
       if (act === 'theme') cycleTheme(); else toggleHiVis();
       placeDrawer();
@@ -526,7 +584,19 @@
     if (act === 'company') return showCompany();
     if (act === 'started') return modal('Getting Started', startedCard(false));
     if (act === 'share') return modal('Share this environment', shareCard());
+    if (act === 'board') return showBoard();
     if (act === 'new') return NS.app.startEnvironment(NS.codes.randomCode());
+    if (act === 'daily') {
+      // Opening the code already on screen would rebuild it and then offer
+      // to resume the work just saved, so say where the student already is.
+      var today = NS.codes.dailyCode();
+      var st = NS.ui.state && NS.ui.state();
+      if (st && st.w && st.w.code === today) {
+        return modal('Today\'s environment', 'This is already today\'s environment at these settings. '
+          + 'Everyone who chooses Today\'s Environment today, at the same settings, opens this same one.');
+      }
+      return NS.app.startEnvironment(today);
+    }
     if (act === 'clear') return clearAllLocal();
     if (act === 'load') {
       var v = window.prompt('Environment code');
@@ -546,13 +616,17 @@
    */
   function clearAllLocal() {
     clearLocal();
+    memFaculty = false;
+    board.text = '';
+    refreshBadges();
     if (NS.resume) NS.resume.clearAll();
     theme = 'light';
     applyTheme();
     applyHiVis(false);
     var f = document.createDocumentFragment();
     f.appendChild(el('p', null,
-      'Theme is back to Light, High Visibility is off, and saved work is gone.'));
+      'Theme is back to Light, High Visibility is off, the faculty board is locked again, '
+      + 'and saved work is gone.'));
     f.appendChild(el('p', 'fh-note',
       'Firehose stores four preferences and, for the last few environments you worked in, '
       + 'your queries and where you were, so a refresh can pick up where you left off. The '
@@ -675,12 +749,14 @@
 
     f.appendChild(el('h3', null, 'Where you start: the Dashboard'));
     f.appendChild(line('p', null, ['Every environment opens on the ', { b: 'Dashboard' },
-      ': messages received, errors and worse, failed logins, quiet devices and sequence gaps across the top, '
-      + 'then volume over time, the busiest hosts and apps, volume by site, and log source health. ',
-      { b: 'Every panel is a search.' }, ' The query it runs is printed at its foot, and pressing a tile, a bar, '
-      + 'a column or that line opens the search in the Collector, so the dashboard shows you the language '
-      + 'as well as the numbers. The chips at the top scope every panel to the last four hours, the last hour '
-      + 'or the last fifteen minutes.']));
+      ': counters across the top, then severity over time, the busiest hosts and apps, failed logins, '
+      + 'log source health, sites, and the latest errors. ',
+      { b: 'The search box scopes every panel' }, ' in the same language the Collector runs: try ',
+      { code: 'severity<=warning' }, '. Each term shows as a pill you can remove, and pressing a legend entry, a bar '
+      + 'or a host adds its term the same way. ',
+      { b: 'Every panel is a search.' }, ' The query it runs is printed at its foot, and pressing that line, '
+      + 'a counter or Events opens it in the Collector, so the dashboard shows you the language '
+      + 'as well as the numbers.']));
     f.appendChild(line('p', null, ['When you are ready to work, press ', { b: 'Collector' },
       ' in the toolbar, where the Dashboard button is. The same button brings the Dashboard back.']));
     f.appendChild(line('p', null, ['Before you start, press ', { b: 'Company Info' }, ' beside it: a map of '
@@ -705,7 +781,7 @@
 
     f.appendChild(el('h3', null, 'Your first five minutes'));
     var steps = el('ol', 'fh-gs-steps');
-    steps.appendChild(line('li', null, ['Read the Dashboard. Find the host with the most errors and press its bar.']));
+    steps.appendChild(line('li', null, ['Read the Dashboard. Find the host with the most errors, press its name, and read the search it wrote.']));
     steps.appendChild(line('li', null, ['Search for a word: ', { q: 'timeout' },
       '. A query with no operators greps the host, app, severity, facility and message.']));
     steps.appendChild(line('li', null, ['Click a message and read Detail: the PRI, both clocks, and who sent it.']));
@@ -728,6 +804,16 @@
     tiers.appendChild(tl);
     tiers.appendChild(el('p', 'fh-note', 'Choose one from the menu under Tier. Each is a new environment.'));
     f.appendChild(tiers);
+
+    // P1: the practice mode, named here so a student knows it exists.
+    var cases = el('details', 'fh-gs-more');
+    cases.appendChild(el('summary', null, 'Cases: five questions to practise on'));
+    cases.appendChild(el('p', null, 'Turn on Cases from the menu and a panel asks five questions about '
+      + 'this environment, one per skill. You answer from the query box, every query counts toward '
+      + 'par, three misses or Show me reveal the answer, and each finished case shows the query that '
+      + 'finds it. Solve all five and you earn the code for the next tier up, with badges for the '
+      + 'habits your queries showed, and a hand-in report of it all to copy or download.'));
+    f.appendChild(cases);
 
     var grammar = el('details', 'fh-gs-more');
     grammar.appendChild(el('summary', null, 'The query language on one card'));
@@ -772,6 +858,31 @@
     ta.value = w ? (w.code + '\n\n' + location.href.split('#')[0] + '#' + w.code) : '';
     f.appendChild(ta);
 
+    /*
+     * P5: today's environment at these settings, after Hostbound's "Today's
+     * network". Faculty can name it to a room without posting a code, and a
+     * student can see whether the one on screen is it. The settings are the
+     * environment's own, because opening a code applies its mode chars and
+     * the Cases toggle re-stamps the code to match.
+     */
+    var today = NS.codes.dailyCode();
+    f.appendChild(el('h3', null, 'Today\'s environment'));
+    var tp = el('p');
+    if (w && w.code === today) {
+      tp.textContent = 'This is today\'s environment. Everyone who chooses Today\'s Environment '
+        + 'from the menu today, at the settings below, opens this same one.';
+    } else {
+      tp.appendChild(document.createTextNode('Today\'s environment at these settings is '));
+      tp.appendChild(el('code', null, today));
+      tp.appendChild(document.createTextNode('. Everyone who chooses Today\'s Environment from the '
+        + 'menu today, at the settings below, opens it.'));
+    }
+    tp.setAttribute('data-share-today', '');
+    f.appendChild(tp);
+    f.appendChild(el('p', 'fh-note',
+      'It changes at midnight by this computer\'s clock. Every setting below is part of it, so a '
+      + 'student on another tier, or with Cases off where yours is on, gets a different one.'));
+
     f.appendChild(el('h3', null, 'What the code says'));
     var kv = el('dl', 'fh-kv');
     function pair(k, v) { kv.appendChild(el('dt', null, k)); kv.appendChild(el('dd', null, v)); }
@@ -780,6 +891,7 @@
     pair('faults', NS.model.FAULT_COUNTS[g.faultCountIdx].label);
     pair('transport', NS.model.TRANSPORT_LEVELS[g.transportIdx].label);
     pair('hints', g.hints ? 'on' : 'off');
+    pair('cases', g.cases ? 'on' : 'off');
     f.appendChild(kv);
 
     f.appendChild(el('p', 'fh-note',
@@ -793,6 +905,50 @@
     // silently degrading extra rather than the mechanism.
     setTimeout(function () { try { ta.select(); } catch (e) {} }, 0);
     return f;
+  }
+
+  /*
+   * P7: the faculty board. board.js reads the paste and draws the table; this
+   * holds the paste and the sort for the visit, and never stores either, so a
+   * refresh forgets students' names and marks. Typing repaints only the board
+   * under the box, so the box keeps its focus and caret.
+   */
+  var board = { text: '', key: 'label', dir: 1 };
+
+  function showBoard() {
+    if (!facultyUnlocked()) {
+      var got = window.prompt('Faculty passphrase (' + PASS_HINT + ')');
+      if (got === null) return;
+      if (!unlockFaculty(got)) { window.alert('That is not the passphrase.'); return; }
+      refreshBadges();
+    }
+    var f = document.createDocumentFragment();
+    f.appendChild(el('p', null, 'Paste your students\' completion codes, one per line. Each hand-in '
+      + 'report carries one on its Completion line. Anything else on a line, such as a name, labels the row.'));
+    var ta = el('textarea', 'fh-copybox fh-board-input');
+    ta.id = 'fh-board-input';
+    ta.spellcheck = false;
+    ta.wrap = 'off';
+    ta.setAttribute('aria-label', 'Completion codes, one per line');
+    ta.placeholder = 'Jordan Lee   FHC-...';
+    ta.value = board.text;
+    f.appendChild(ta);
+    f.appendChild(el('p', 'fh-note', 'Nothing you paste is stored: it stays while this page is open and is '
+      + 'gone after a refresh. A code is checked for typing mistakes, not forgery, so the board is for '
+      + 'practice and never a grade.'));
+    var out = el('div', 'fh-board-out');
+    out.id = 'fh-board-out';
+    f.appendChild(out);
+    modal('Faculty board', f, { wide: true });
+    paintBoard();
+    ta.focus();
+  }
+
+  function paintBoard() {
+    var out = $('fh-board-out');
+    if (!out || !NS.board) return;
+    out.textContent = '';
+    out.appendChild(NS.board.render({ read: NS.board.read(board.text), key: board.key, dir: board.dir }));
   }
 
   function maybeShowWelcome() {
@@ -852,7 +1008,28 @@
     });
     window.addEventListener('resize', function () { if (menuIsOpen()) menuOpen(false); });
     $('fh-modal').addEventListener('click', function (ev) {
-      if (ev.target === $('fh-modal')) closeModal();
+      if (ev.target === $('fh-modal')) { closeModal(); return; }
+      // P7: the board's column headers and environments.
+      var sort = ev.target.closest('[data-board-sort]');
+      if (sort) {
+        var k = sort.getAttribute('data-board-sort');
+        if (board.key === k) board.dir = -board.dir;
+        else { board.key = k; board.dir = NS.board.firstDir(k); }
+        paintBoard();
+        var again = $('fh-modal-body').querySelector('[data-board-sort="' + k + '"]');
+        if (again) again.focus();
+        return;
+      }
+      var open = ev.target.closest('[data-board-open]');
+      if (open) {
+        closeModal(true);
+        NS.app.startEnvironment(open.getAttribute('data-board-open'));
+      }
+    });
+    $('fh-modal').addEventListener('input', function (ev) {
+      if (ev.target.id !== 'fh-board-input') return;
+      board.text = ev.target.value;
+      paintBoard();
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') { menuOpen(false); closeModal(); }

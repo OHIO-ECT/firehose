@@ -40,6 +40,8 @@
   var VIEWS = ['raw', 'grid'];
   var PANES = ['devices', 'collector', 'side'];
   var TABS = ['detail', 'console', 'context'];
+  var CASE_STATES = ['open', 'solved', 'revealed'];
+  var MAX_CASE_QS = 100;
 
   function key(code) { return PREFIX + String(code).toUpperCase(); }
 
@@ -79,6 +81,18 @@
     if (raw.selectedRow >= 0) { s.selectedRow = raw.selectedRow; progress = true; }
     if (raw.selectedHost) { s.selectedHost = raw.selectedHost; progress = true; }
     if (raw.screen && raw.screen !== 'dash') { s.screen = raw.screen; progress = true; }
+    if (raw.dashSearch) { s.dashSearch = String(raw.dashSearch).slice(0, MAX_TEXT); progress = true; }
+    // P1: where the cases stand. Anything answered, missed or queried toward
+    // is progress; the cases themselves come back from the code.
+    if (raw.cases && raw.cases.some(function (p) { return p.st !== 'open' || p.q || p.miss; })) {
+      s.cases = raw.cases.map(function (p) {
+        var o = { st: p.st, q: p.q, miss: p.miss };
+        // P4: the queries the badges read, elided when there are none.
+        if (p.qs && p.qs.length) o.qs = p.qs.slice(0, MAX_CASE_QS).map(function (q) { return String(q).slice(0, MAX_TEXT); });
+        return o;
+      });
+      progress = true;
+    }
     if (!progress) return null;
 
     // Kept with the work, never the reason to keep it. The query history
@@ -99,6 +113,7 @@
     if (raw.scrollLog > 0) s.scrollLog = Math.round(raw.scrollLog);
     if (raw.scrollDev > 0) s.scrollDev = Math.round(raw.scrollDev);
     if (raw.scrollDash > 0) s.scrollDash = Math.round(raw.scrollDash);
+    if (raw.cases && raw.casesOpen === false) s.casesClosed = true;
     return s;
   }
 
@@ -139,6 +154,7 @@
     if ('tab' in raw) { if (!oneOf(raw.tab, TABS)) return null; s.tab = raw.tab; }
     if ('pane' in raw) { if (!oneOf(raw.pane, PANES)) return null; s.pane = raw.pane; }
     if ('dashRange' in raw) { if (!oneOf(raw.dashRange, ctx.ranges)) return null; s.dashRange = raw.dashRange; }
+    if ('dashSearch' in raw) { if (!isStr(raw.dashSearch, MAX_TEXT)) return null; s.dashSearch = raw.dashSearch; }
     if ('dashTables' in raw) {
       if (!Array.isArray(raw.dashTables) || raw.dashTables.length > 40) return null;
       if (!raw.dashTables.every(function (k) { return isStr(k, 40) && k; })) return null;
@@ -151,6 +167,32 @@
     ['scrollLog', 'scrollDev', 'scrollDash'].forEach(function (f) {
       if (s && f in raw) { if (!isInt(raw[f], 0, 1e9)) s = null; else s[f] = raw[f]; }
     });
+    if (!s) return null;
+    // P1: one entry per case the code generates, the finished ones first
+    // (cases open in order), and never more misses than a case allows.
+    if ('cases' in raw) {
+      if (!Array.isArray(raw.cases) || !ctx.nCases || raw.cases.length !== ctx.nCases) return null;
+      var opened = false, cs = [];
+      for (var ci = 0; ci < raw.cases.length; ci++) {
+        var p = raw.cases[ci];
+        if (!p || typeof p !== 'object' || !oneOf(p.st, CASE_STATES)) return null;
+        if (!isInt(p.q, 0, 100000) || !isInt(p.miss, 0, 3)) return null;
+        if (p.st === 'open') opened = true;
+        else if (opened) return null;
+        var entry = { st: p.st, q: p.q, miss: p.miss };
+        if ('qs' in p) {
+          if (!Array.isArray(p.qs) || p.qs.length > MAX_CASE_QS) return null;
+          if (!p.qs.every(function (q) { return isStr(q, MAX_TEXT); })) return null;
+          entry.qs = p.qs.slice();
+        }
+        cs.push(entry);
+      }
+      s.cases = cs;
+    }
+    if ('casesClosed' in raw) {
+      if (raw.casesClosed !== true || !ctx.nCases) return null;
+      s.casesClosed = true;
+    }
     return s;
   }
 
@@ -215,6 +257,10 @@
     if (s.deviceFilter) parts.push('A device filter: ' + s.deviceFilter);
     if (s.selectedHost) parts.push('Device selected: ' + s.selectedHost);
     if (s.selectedRow >= 0) parts.push('A message selected in Detail');
+    if (s.cases) {
+      var done = s.cases.filter(function (p) { return p.st !== 'open'; }).length;
+      parts.push('Cases: ' + done + ' of ' + s.cases.length + ' done');
+    }
     return {
       when: ago((now || Date.now()) - s.ts),
       where: (s.screen === 'collector') ? 'the Collector' : 'the dashboard',

@@ -5,6 +5,7 @@
  *   startEnvironment(code) ........ resolve, build, take over the hash, draw
  *   current() ..................... the code on screen
  *   resumeChoice(yes) ............. answer the resume offer (U15)
+ *   toggleCases() ................. turn the Cases mode on or off (P1)
  *
  * TWO GUARDS, AND THEY DO DIFFERENT JOBS.
  *
@@ -51,6 +52,11 @@
    * not resume. An assignment's clock, once there is one (U5), keeps running
    * while the page is closed or hidden, as Hostbound's P5 and Nightshift's
    * P8 do (user, 2026-10-07). Today every environment may resume.
+   *
+   * Today's environment (P5) resumes too. Hostbound saves nothing for its
+   * daily network because a run there races the clock and a closed tab would
+   * pause it; Firehose has no clock to race, so that reason does not apply,
+   * and a refresh should not restart the day's work any more than another's.
    */
   var offer = null;       // { code, snap } while the card is up
   var saveTimer = 0;
@@ -111,7 +117,8 @@
     var snap = NS.resume.load(codeNow, {
       code: codeNow, fp: function () { return fpOf(w); }, n: w.n, hosts: hosts,
       formatToggle: !!w.tier.formatToggle,
-      ranges: NS.dash ? NS.dash.RANGES.map(function (r) { return r.key; }) : ['all']
+      ranges: NS.dash ? NS.dash.RANGES.map(function (r) { return r.key; }) : ['all'],
+      nCases: (NS.ui.state() && NS.ui.state().cases) ? NS.ui.state().cases.list.length : 0
     });
     if (!snap) return false;
     offer = { code: codeNow, snap: snap };
@@ -166,6 +173,37 @@
     return w;
   }
 
+  /*
+   * P1: re-stamp the code with fresh mode chars WITHOUT rebuilding, as
+   * Nightshift's recode does. Cases does not touch the world (seedFromCode
+   * strips the mode chars), so turning it on must leave everything on screen
+   * where it is and only correct the code that describes it. The saved work
+   * follows its code, as Hostbound's resumeRekey does.
+   */
+  function recode() {
+    if (!codeNow) return codeNow;
+    var next = NS.codes.rebuildCodeWithMode(codeNow);
+    if (!next || next === codeNow) return codeNow;
+    NS.resume.drop(codeNow);
+    codeNow = next;
+    var st = NS.ui.state && NS.ui.state();
+    if (st && st.w) st.w.code = next;
+    try { history.replaceState(null, '', '#' + next); } catch (e) { location.hash = next; }
+    document.title = 'Firehose ' + next + ' | Interactive Zone @ ECT';
+    var box = document.getElementById('fh-code');
+    if (box) box.value = next;
+    return next;
+  }
+
+  function toggleCases() {
+    var g = NS.codes.settings;
+    g.cases = !g.cases;
+    recode();
+    NS.ui.setCases(g.cases);
+    saveNow();
+    return g.cases;
+  }
+
   function boot() {
     // The DOM guard. Without a shell there is nothing to draw, and the modules
     // are still perfectly usable by a harness.
@@ -210,7 +248,7 @@
 
   NS.app = {
     init: boot, boot: boot, startEnvironment: startEnvironment, current: current,
-    resumeChoice: resumeChoice
+    resumeChoice: resumeChoice, recode: recode, toggleCases: toggleCases
   };
 })(window.Firehose = window.Firehose || {});
 

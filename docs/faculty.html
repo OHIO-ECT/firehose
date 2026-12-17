@@ -20,12 +20,15 @@
       <li><a href="#assigning">Assigning work</a></li>
       <li class="toc-sub"><a href="#code-forms">The two code forms</a></li>
       <li class="toc-sub"><a href="#posting-a-code">Posting a code</a></li>
+      <li class="toc-sub"><a href="#todays-environment">Today's environment</a></li>
       <li class="toc-sub"><a href="#what-a-code-pins">What a code does and does not pin</a></li>
       <li><a href="#settings">The settings</a></li>
       <li class="toc-sub"><a href="#tier">Tier</a></li>
       <li class="toc-sub"><a href="#family-and-count">Fault family and count</a></li>
       <li class="toc-sub"><a href="#transport-realism">Transport realism</a></li>
       <li class="toc-sub"><a href="#hints">Hints</a></li>
+      <li class="toc-sub"><a href="#cases">Cases</a></li>
+      <li><a href="#faculty-board">The faculty board</a></li>
       <li><a href="#the-tier-ladder">The tier ladder, measured</a></li>
       <li class="toc-divider"><a href="#format-reference">Format reference</a></li>
       <li class="toc-sub"><a href="#pri-reference">PRI, facilities, severities</a></li>
@@ -80,6 +83,16 @@ example on the projector, a make-up exam, or a bug report.</p>
 <strong>&#9776; &rarr; Tier</strong>, then
 <strong>&#9776; &rarr; Share This Environment</strong>. The card gives you both
 the code and a full URL.</p>
+
+<h3 id="todays-environment">Today's environment</h3>
+<p><strong>&#9776; &rarr; Today's Environment</strong> opens one environment
+per date: everyone who chooses it on the same day, at the same settings, gets
+the same one, with no code to post. It suits a warm-up at the start of class:
+open today's environment at Campus tier and find the noisiest host. The
+settings are part of it, so say which tier and whether Cases is on.
+<strong>Share This Environment</strong> shows today's code for the settings on
+screen; post that code instead when the settings matter, or when a lab runs
+past midnight, when today's environment changes by each computer's clock.</p>
 
 <h3 id="what-a-code-pins">What a code does and does not pin</h3>
 <p>A code fully determines its environment. This is a stronger guarantee than it
@@ -141,6 +154,60 @@ changes. That is what makes it safe to adjust mid-assignment.</p>
 <h3 id="hints">Hints</h3>
 <p>Off by default. Like transport realism, toggling hints leaves the environment
 byte-identical, so a student who turns them on has not changed the problem.</p>
+
+<h3 id="cases">Cases</h3>
+<p>A mode, carried in the code like hints: five generated questions about the
+environment, one per skill (find, count, rank, timeline, absence), each with
+an answer the engine proves and a par measured in queries. Turn it on under
+<strong>&#9776; &rarr; Cases</strong> before you open Share, and both codes on
+the card carry it. An <code>FHO-</code> code gives every student their own
+environment and so their own five questions; an <code>FH1-</code> code gives
+the whole room the same five, which suits a worked example. Like hints, Cases
+leaves the environment byte-identical. Students see their marks side by side
+(solved, on par, misses, revealed) and never a single score. The card also
+awards four badges read from the student's own queries (Pivot, Absence Is
+Evidence, Prefix Thinking, Clean Run), only once all five are done. Solving
+all five, and only solving, hands a student the code for the next tier up, so a class
+can climb from Single to Firehose with nothing stored; it is motivation, not a
+credential, because a student can always start an environment fresh.</p>
+<p>When all five are done, <strong>Hand-in report</strong> on the card gives
+the student the whole card as text to paste or download: the code, the four
+marks, the badges, and every case with its question, answer, mark, each query
+that counted toward it and the query that finds it. Ask for it when you want
+the method as well as the answers. It is text the student can edit, so to
+check one, open the code at its top: the same five cases come back, and any
+query listed can be run to see what it returns.</p>
+
+<h2 id="faculty-board">The faculty board</h2>
+<p>When a student finishes all five cases, the hand-in report carries a
+<strong>Completion</strong> line: one code beginning <code>FHC-</code> that
+holds the environment, the marks for each case and the badges. Ask students to
+hand in that line (or the whole report, which contains it) and the board turns
+a class's worth into one table.</p>
+<p>Open it from <strong>&#9776; &rarr; Faculty Board</strong>. It asks for
+the faculty passphrase the first time, the same one as Nightshift's assignment
+builder, and the prompt gives the same hint. Paste the codes into the box, one
+per line. Anything else on a line labels the row, so a name and a code from two
+spreadsheet columns paste straight in:</p>
+<pre>Jordan Lee    FHC-...
+Sam Park      FHC-...</pre>
+<p>The table has a row per student and a column per mark: Solved, On par,
+Misses, Revealed, Queries and Badges, with the tier and the environment.
+Press a column to sort by it, and again to reverse it. Each mark stands on its
+own; the board never adds them into a score. <strong>Open</strong> on a row
+opens that student's environment with Cases on, so you can check the work
+against the questions they were given. <strong>Download .csv</strong> saves the
+board as sorted.</p>
+<p>The board names any line it could not read: a code that was mistyped or
+edited (two check characters catch every single wrong character and every
+swapped pair), marks that cannot happen together, two codes on one line, and
+the same code handed in twice, which usually means two students shared one
+environment and one result.</p>
+<p>Nothing you paste is stored. It stays while the page is open and is gone
+after a refresh, so names never sit in the browser. The check catches typing,
+not forgery: the arithmetic is in the page for anyone to read, and a
+determined student could make a code by hand. Use the board for practice and
+participation, never for a grade.</p>
 
 <h2 id="the-tier-ladder">The tier ladder, measured</h2>
 <p>Design targets against what the generator actually produces, median of four
@@ -334,11 +401,14 @@ context registers.</p>
 <p>What that means practically: today Firehose is an excellent format and query
 lab at any scale, and lab shapes 1 and 3 above work now. Lab shape 2 works now
 for everything except the questions that need a fault to have happened.</p>
-<p>Every environment opens on a <strong>Dashboard</strong>, built the way a SIEM
-dashboard is: key indicators, volume and warnings over time, severity, the
-noisiest hosts and apps, sites, failed logins, log source health and the latest
-errors, scoped by one row of time-range chips. Every panel is a search: it
-prints the query behind it and opens that query in the Collector when pressed,
+<p>Every environment opens on a <strong>Dashboard</strong>, laid out the way
+Wazuh's is: key indicators, severity over time, the noisiest hosts and apps,
+roles, sites, failed logins, log source health and an alerts table, scoped by
+a search box and a time picker. The search is the Collector's own language,
+and a press on a chart, a legend or a host writes its term into that search as
+a pill rather than holding a hidden filter, so what is applied is always
+readable. Every panel is a search: it prints the query behind it, the
+dashboard search included, and opens that query in the Collector when pressed,
 so a lab can start from the dashboard and still be about the query language.
 Its host-level panels show what a single example query on the help card
 already shows; they will be reviewed when the fault library arrives, so the

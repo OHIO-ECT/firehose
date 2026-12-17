@@ -13,6 +13,8 @@ step : any of
     company      open the Company Info briefing
     collector    show the collector panes; the steps that need them do this
     range:<k>    pick a dashboard time range: all, 4h, 1h, 15m
+    search:<q>   type a dashboard search and apply it (U16)
+    pill:<n>     press the nth term the dashboard offers (0 based, document order)
     drill:<n>    press the nth dashboard drill down (0 based, document order)
     drag:<s>:<dx> drag splitter dev or side by dx pixels
     query:<q>    type a query and run it
@@ -111,7 +113,17 @@ def run(code, steps, out=OUT, width=1600, height=1000):
             elif s == "company":
                 page.click("#fh-company-btn")
             elif s.startswith("range:"):
-                page.click('#fh-dash [data-dash-range="%s"]' % s[6:])
+                page.select_option("#fh-dash-range", s[6:])
+            elif s.startswith("search:"):
+                page.fill("#fh-dash-search", s[7:])
+                page.press("#fh-dash-search", "Enter")
+            elif s.startswith("pill:"):
+                offers = page.query_selector_all("#fh-dash button[data-dash-pill]")
+                n = int(s[5:])
+                if len(offers) > n:
+                    offers[n].click()
+                else:
+                    msgs.append("no term at index %d (dashboard offers %d)" % (n, len(offers)))
             elif s.startswith("drill:"):
                 hits = page.query_selector_all("#fh-dash [data-dash-query]")
                 n = int(s[6:])

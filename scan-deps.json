@@ -14,8 +14,10 @@
   "builder":    ["model", "query", "eventindex", "render"],
   "dash":       ["model", "query", "eventindex", "render", "builder"],
   "company":    ["model", "render"],
+  "cases":      ["model", "rng", "codes", "eventindex", "query", "builder", "render"],
+  "board":      ["cases", "render"],
   "resume":     [],
-  "ui":         ["model", "query", "render", "builder", "dash"],
-  "menu":       ["model", "codes", "render", "company", "resume"],
+  "ui":         ["model", "query", "render", "builder", "dash", "cases"],
+  "menu":       ["model", "codes", "render", "company", "resume", "board"],
   "app":        ["model", "codes", "world", "render", "dash", "resume", "ui", "menu"]
 }

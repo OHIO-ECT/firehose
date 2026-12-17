@@ -10,9 +10,9 @@ var out = { fails: [], notes: [], tiers: {} };
 function ok(n, c, x) { if (!c) out.fails.push(n + (x ? ' :: ' + x : '')); }
 function eq(n, got, want) { ok(n, got === want, 'got=' + JSON.stringify(got) + ' want=' + JSON.stringify(want)); }
 
-function opts(sc, fam, fc, tr, hints, assign) {
+function opts(sc, fam, fc, tr, hints, assign, cases) {
   return { scaleIdx: sc, familyIdx: fam, faultCountIdx: fc, transportIdx: tr,
-    hints: !!hints, assign: !!assign };
+    hints: !!hints, assign: !!assign, cases: !!cases };
 }
 
 // --- mode chars: every reachable setting round-trips ------------------------
@@ -24,18 +24,23 @@ function opts(sc, fam, fc, tr, hints, assign) {
         for (var tr = 0; tr < 3; tr++) {
           for (var hi = 0; hi < 2; hi++) {
             for (var asn = 0; asn < 2; asn++) {
-              var o = opts(sc, fam, fc, tr, hi, asn);
-              var idx = C.modeIdx(o);
-              var chars = C.modeChars(o);
-              var back = C.parseModeChars(chars.charAt(0), chars.charAt(1));
-              n++;
-              if (seen[idx]) bad++;                       // two settings, one index
-              seen[idx] = 1;
-              if (!back) { bad++; continue; }
-              if (back.scaleIdx !== sc || back.familyIdx !== fam
-                || back.faultCountIdx !== fc || back.transportIdx !== tr
-                || back.hints !== !!hi || back.assign !== !!asn) bad++;
-              if (chars.length !== 2) bad++;
+              for (var cs = 0; cs < 2; cs++) {
+                var o = opts(sc, fam, fc, tr, hi, asn, cs);
+                var idx = C.modeIdx(o);
+                var chars = C.modeChars(o);
+                var back = C.parseModeChars(chars.charAt(0), chars.charAt(1));
+                n++;
+                if (seen[idx]) bad++;                       // two settings, one index
+                seen[idx] = 1;
+                if (!back) { bad++; continue; }
+                if (back.scaleIdx !== sc || back.familyIdx !== fam
+                  || back.faultCountIdx !== fc || back.transportIdx !== tr
+                  || back.hints !== !!hi || back.assign !== !!asn || back.cases !== !!cs) bad++;
+                if (chars.length !== 2) bad++;
+                // P1: Cases sits on top of the old index, so with it off every
+                // code means exactly what it meant before Cases existed.
+                if (!cs && idx >= C.CASES_AT) bad++;
+              }
             }
           }
         }
@@ -43,22 +48,23 @@ function opts(sc, fam, fc, tr, hints, assign) {
     }
   }
   eq('every reachable mode setting round-trips through two base36 chars', bad, 0);
-  eq('the settings space is 5 tiers by 3 by 3 by 3 by 2 by 2', n, 540);
-  eq('and every one of them has a distinct index', Object.keys(seen).length, 540);
-  eq('the highest index used is the documented maximum', C.modeIdx(opts(4, 2, 2, 2, 1, 1)), C.MAX_IDX);
+  eq('the settings space is 5 tiers by 3 by 3 by 3 by 2 by 2 by 2', n, 1080);
+  eq('and every one of them has a distinct index', Object.keys(seen).length, 1080);
+  eq('the highest index used is the documented maximum', C.modeIdx(opts(4, 2, 2, 2, 1, 1, 1)), C.MAX_IDX);
+  eq('the highest index without Cases is where it always was', C.modeIdx(opts(4, 2, 2, 2, 1, 1, 0)), 539);
 })();
 
 // --- an out-of-range mode index is REJECTED, never clamped ------------------
 (function () {
   var A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function charsFor(idx) { return A.charAt((idx / 36) | 0) + A.charAt(idx % 36); }
-  eq('the last valid index parses', !!C.parseModeChars(charsFor(539).charAt(0), charsFor(539).charAt(1)), true);
-  eq('one past it does not', C.parseModeChars(charsFor(540).charAt(0), charsFor(540).charAt(1)), null);
+  eq('the last valid index parses', !!C.parseModeChars(charsFor(1079).charAt(0), charsFor(1079).charAt(1)), true);
+  eq('one past it does not', C.parseModeChars(charsFor(1080).charAt(0), charsFor(1080).charAt(1)), null);
   eq('nor does the top of the two-char space', C.parseModeChars('Z', 'Z'), null);
   ok('a code carrying a reserved mode index fails to load, rather than playing at the wrong tier',
-    C.parseCode('FH1-' + charsFor(700) + 'AAAAAAA') === null);
+    C.parseCode('FH1-' + charsFor(1200) + 'AAAAAAA') === null);
   ok('and resolveLoadCode refuses it too',
-    C.resolveLoadCode('FH1-' + charsFor(700) + 'AAAAAAA') === null);
+    C.resolveLoadCode('FH1-' + charsFor(1200) + 'AAAAAAA') === null);
 })();
 
 // --- code shape ------------------------------------------------------------
@@ -124,6 +130,37 @@ function opts(sc, fam, fc, tr, hints, assign) {
   var second = C.resolveLoadCode(assign);
   ok('re-resolving an assignment code mints a DIFFERENT world', second !== minted, minted + ' vs ' + second);
   eq('but under the same settings', C.parseCode(second).scaleIdx, 3);
+})();
+
+// --- P5: today's environment ------------------------------------------------
+(function () {
+  var keep = JSON.parse(JSON.stringify(C.settings));
+  var d = new Date(2026, 9, 9, 13, 5);
+  C.applyMode(opts(2, 0, 0, 1, false, false, true));
+  var a = C.dailyCode(d);
+  eq('the same date gives the same code all day', C.dailyCode(new Date(2026, 9, 9, 23, 59)), a);
+  ok('the next day gives another', C.dailyCode(new Date(2026, 9, 10, 0, 1)) !== a);
+  eq('it is a playable code', C.resolveLoadCode(a), a);
+  var p = C.parseCode(a);
+  ok('at the current settings', p.scaleIdx === 2 && p.familyIdx === 0 && p.transportIdx === 1
+    && p.cases === true && p.hints === false, JSON.stringify(p));
+  eq('no date means today', C.dailyCode(), C.dailyCode(new Date()));
+  var seen = {}, dup = 0;
+  for (var i = 0; i < 365 * 3; i++) {
+    var s = C.seedFromCode(C.dailyCode(new Date(2026, 0, 1 + i)));
+    if (seen[s]) dup++;
+    seen[s] = 1;
+  }
+  eq('three years of days are three years of environments', dup, 0);
+  C.applyMode(opts(2, 0, 0, 1, false, false, false));
+  var b = C.dailyCode(d);
+  ok('Cases off is another code', b !== a, a + ' vs ' + b);
+  eq('over the same world', C.parseCode(b).worldSeed, p.worldSeed);
+  C.applyMode(opts(4, 0, 0, 1, false, false, true));
+  var c = C.dailyCode(d);
+  eq('another tier keeps the seed of the day', C.seedFromCode(c), C.seedFromCode(a));
+  ok('and is another world', C.parseCode(c).worldSeed !== p.worldSeed);
+  C.applyMode(keep);
 })();
 
 // --- determinism: a code rebuilds a byte-identical world -------------------
