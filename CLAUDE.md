@@ -1538,28 +1538,53 @@ normalise it back. The sort rule is unchanged and still binding: order by Size S
 to M to L to XL, then by ID within a size, re-sorting on every edit that adds,
 removes, or re-sizes a row. It applies to `Done` as well as to `Remaining`.
 `Dependencies` restates what the `Notes` prose already says, so the two must be
-edited together or they drift. When summarizing the table in chat, use the same
-five columns in the same order rather than grouping by size under headings.
+edited together or they drift. A report in chat does not use these columns: it
+follows the global "show todos" format in the rule below.
 
-### Report TODO state as recent Done, then current, then notes and next steps
+**Superseded rule (history, 2026-08-15):** "When summarizing the table in chat,
+use the same five columns in the same order rather than grouping by size under
+headings." Replaced 2026-12-17.
+
+### Report TODO state in the global "show todos" format
 
 `TODO.md` sections run `Done`, `Remaining`, `Notes`, `Suggested next steps`, in
-that order. **A report of TODO state in chat opens with a short summary of the
-last few rows completed, never the whole Done table**, then the Remaining
-table, then the notes and the suggested next steps.
+that order. **A report of TODO state in chat follows the user's global format**
+in `C:\Users\bowie\.claude\CLAUDE.md`, section 8.3, in three parts:
 
-"The last few" means the most recently landed, three to five of them, judged by
-git history or the dates in the rows, not by their place in the table, which is
-sorted by size. One line each is enough. The full Done table appears only when
-the user asks for it.
+1. **Completed:** one or two sentences naming the last few rows that landed,
+   picked by git history or the dates in the rows, not by their place in the
+   table, with IDs and commits. No table, and never the whole Done table.
+2. **To do:** a numbered table of the open rows that are not deferred, in Size
+   order (S to XL), columns #, Code, Task, Prereqs, Size. Prereqs is the row's
+   Dependencies, or "none". When nothing is open, the table still appears with
+   one row saying so.
+3. **Suggestions:** a numbered table, columns #, Suggestion, Prereqs, Size, Why.
+   Suggestions argue from dependency and payoff, never from difficulty, since
+   the umbrella rule against a hardest-first build order still stands.
 
-**Why:** User explicit instruction, 2026-10-07: "when showing todos don't list
-all the Done. Just summarize the last few that have been completed then show
+A declined or deferred item is never offered, in To do or in Suggestions: a
+one-line count at most. Nothing comes ahead of the Completed summary, no status
+preamble, whether or not the user asked for the todos.
+
+**Why:** The user's global rules, 2026-12-17, which set one "show todos" form
+for every application's backlog. It keeps the core of the 2026-10-07 rule (a
+short summary of recent Done first, never the whole Done table) and replaces
+its Remaining table, notes and next steps with the To do and Suggestions
+tables. Nightshift's section 13 carries the same rule.
+
+**How to apply:** This reorders the four sections given in `w:\tools\CLAUDE.md`
+(`Remaining`, `Deferred`, `Done`, `Suggested next pick`) and renames two of
+them in the file; the content of each is unchanged, and `Deferred` rows live
+under `Notes` with their reason. The chat report is the same as every other
+application's.
+
+**Superseded rule (history, 2026-10-07):** "when showing todos don't list all
+the Done. Just summarize the last few that have been completed then show
 remaining and then notes and suggested next steps", restated to this project
 the same day: "showing todos should not show full done table. Update to current
-rules to only show done summary." It replaces the 2026-08-15 rule below, which
-put the whole Done table first; the order of the three parts is unchanged.
-Nightshift's section 13 carries the same rule.
+rules to only show done summary." A summary of three to five recent Done rows,
+then the Remaining table in the five TODO.md columns, then the notes and the
+suggested next steps. Replaced 2026-12-17.
 
 **Superseded rule (history, 2026-08-15):** "ALWAYS show Done first, then table
 of current, last show any notes along with suggestions of next steps", stated
@@ -1567,18 +1592,6 @@ three times that day, with "nothing comes before the Done table" written out
 after a report opened with a summary line above it. Replaced 2026-10-07: a
 whole Done table opening a report (52 rows, in Nightshift's case) buried the
 part that was being asked about.
-
-**How to apply:** Still nothing ahead of the recent-Done summary: no status
-preamble. It governs a one-line status answer as much as a full report, and it
-applies whether or not the user asked for the todos: what landed lately, then
-what is open as a table, then the notes and the recommended picks. A declined
-or deferred item is never offered as a next step. This reorders the four
-sections given in `w:\tools\CLAUDE.md` (`Remaining`, `Deferred`, `Done`,
-`Suggested next pick`) and renames two of them; the content of each is
-unchanged, and `Deferred` rows live under `Notes` with their reason.
-`Suggested next steps` argues from dependency and payoff, never from
-difficulty, since the umbrella rule against a hardest-first build order still
-stands.
 
 ### Milestones stop and report
 
